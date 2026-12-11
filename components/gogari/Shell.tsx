@@ -16,9 +16,18 @@ export const NAV = [
 
 const isActive = (path: string, href: string) => (href === "/" ? path === "/" : path.startsWith(href));
 
-export function Wordmark({ className = "text-[30px]" }: { className?: string }) {
-  // Text wordmark until the final logo files arrive (guidelines: spaced uppercase serif).
-  return <span className={`font-serif font-medium uppercase leading-none tracking-[.28em] text-gg-obsidian ${className}`} style={{ marginRight: "-.28em" }}>Gogari</span>;
+export function Wordmark({ className = "h-10" }: { className?: string }) {
+  // G monogram + GOGARI wordmark, cut from the brand concept board. Swap for SVG files when the final logo is ready.
+  return (
+    <span className={`flex items-center gap-2.5 ${className}`}>
+      <img src="/gogari/logo-mark.png" alt="" aria-hidden className="h-full w-auto" />
+      <img src="/gogari/logo-wordmark.png" alt="Gogari" className="h-[42%] w-auto" />
+    </span>
+  );
+}
+
+export function LogoFull({ className = "h-24" }: { className?: string }) {
+  return <img src="/gogari/logo-full.png" alt="Gogari, men's clothing marketplace" className={`${className} w-auto`} />;
 }
 
 export function BagButton() {
@@ -74,7 +83,7 @@ export function Header({ search = true }: { search?: boolean }) {
           </nav>
           <div className="w-[88px] md:hidden" />
           <Link href="/" className="mx-auto" aria-label="Gogari home">
-            <Wordmark className="text-[28px] md:text-[34px]" />
+            <Wordmark className="h-10 md:h-12" />
           </Link>
           <div className="flex flex-1 items-center justify-end">
             <Link href="/account" className="mr-1 hidden text-[13px] font-medium text-gg-muted hover:text-gg-ink md:block">Account</Link>
@@ -118,7 +127,7 @@ export function Footer() {
     <footer className="mt-12 hidden border-t border-gg-border bg-gg-ivory md:block">
       <div className="mx-auto grid max-w-6xl grid-cols-4 gap-8 px-4 py-10 text-[13px] text-gg-muted">
         <div>
-          <Wordmark className="text-[24px]" />
+          <LogoFull className="h-24" />
           <p className="mt-3 leading-relaxed">The Modern Man&apos;s Wardrobe. Menswear from independent stores across Pakistan.</p>
         </div>
         <div>
