@@ -1,0 +1,246 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useState } from "react";
+import { ChevronRight, Heart, LogOut, MapPin, Mail, Package, Search, Settings, Store } from "lucide-react";
+import { money, products, sellerBySlug, sellers, type Seller } from "@/lib/gogari/data";
+import { useShop } from "@/lib/gogari/shop";
+import { CITIES } from "@/lib/gogari/delivery";
+import { Page } from "./Shell";
+import { Button, EmptyState, Field, ProductCard } from "./ui";
+
+// ───────────────────────── Brands directory ─────────────────────────
+export function Brands() {
+  const [q, setQ] = useState("");
+  const list = sellers.filter((s) => `${s.name} ${s.city}`.toLowerCase().includes(q.toLowerCase()));
+  return (
+    <Page search={false}>
+      <div className="px-4">
+        <h1 className="text-[22px] font-semibold text-gg-obsidian">Brands &amp; Boutiques</h1>
+        <p className="mt-1 text-[14px] text-gg-muted">Independent shops selling on Gogari.</p>
+        <label className="mt-4 flex h-12 items-center gap-3 rounded-full border border-gg-border px-4">
+          <Search className="h-5 w-5 text-gg-muted" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search brands" aria-label="Search brands" className="flex-1 bg-transparent text-[14px] outline-none" />
+        </label>
+        {list.length === 0 ? (
+          <EmptyState title="No brands found" text="Try another name." action="See all brands" href="/brand" />
+        ) : (
+          <ul className="mt-5 grid gap-3 sm:grid-cols-2">
+            {list.map((s) => {
+              const n = products.filter((p) => p.seller === s.slug).length;
+              return (
+                <li key={s.slug}>
+                  <Link href={`/brand/${s.slug}`} className="flex items-center gap-4 rounded-xl border border-gg-border p-4 hover:border-gg-gold">
+                    <BrandLogo s={s} />
+                    <div className="flex-1">
+                      <p className="text-[15px] font-semibold">{s.name}</p>
+                      <p className="text-[12px] text-gg-muted">{s.city} · {n} {n === 1 ? "product" : "products"}</p>
+                    </div>
+                    <ChevronRight className="h-5 w-5 text-gg-muted" />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    </Page>
+  );
+}
+
+function BrandLogo({ s, big = false }: { s: Seller; big?: boolean }) {
+  return (
+    <span className={`grid shrink-0 place-items-center rounded-full bg-gg-stone font-serif text-gg-obsidian ${big ? "h-20 w-20 text-[30px]" : "h-12 w-12 text-[20px]"}`}>
+      {s.name[0]}
+    </span>
+  );
+}
+
+export function BrandProfile({ slug }: { slug: string }) {
+  const s = sellerBySlug(slug);
+  if (!s) return <Page search={false}><EmptyState title="Shop not found" text="This shop may have moved." action="See all brands" href="/brand" /></Page>;
+  const list = products.filter((p) => p.seller === s.slug);
+  return (
+    <Page search={false}>
+      <div className="px-4">
+        <div className="flex items-center gap-4 rounded-2xl bg-gg-ivory p-5">
+          <BrandLogo s={s} big />
+          <div>
+            <h1 className="text-[22px] font-semibold">{s.name}</h1>
+            <p className="text-[13px] text-gg-muted">{s.city}</p>
+            <p className="mt-1 text-[14px] text-gg-muted">{s.about}</p>
+          </div>
+        </div>
+        <DeliveryTable slug={s.slug} />
+        <h2 className="mt-6 text-[18px] font-semibold text-gg-obsidian">Products ({list.length})</h2>
+        <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 lg:grid-cols-4">
+          {list.map((p) => <ProductCard key={p.id} p={p} />)}
+        </div>
+      </div>
+    </Page>
+  );
+}
+
+function DeliveryTable({ slug }: { slug: string }) {
+  const { deliveryOf } = useShop();
+  const d = deliveryOf(slug);
+  if (!d) return null;
+  const rows = CITIES.map((c) => [c, Object.prototype.hasOwnProperty.call(d.rates, c) ? d.rates[c] : d.otherCities] as const);
+  const show = (v: number | null | undefined) => (v === null || v === undefined ? "No delivery" : v === 0 ? "Free" : money(v));
+  return (
+    <details className="mt-4 rounded-xl border border-gg-border">
+      <summary className="flex min-h-12 cursor-pointer items-center px-4 text-[14px] font-semibold">Delivery charges by city · {d.days}</summary>
+      <div className="border-t border-gg-border px-4 py-3">
+        <table className="w-full text-[13px]">
+          <tbody>
+            {rows.map(([c, v]) => (
+              <tr key={c} className="border-b border-gg-border last:border-0">
+                <td className="py-1.5 text-gg-muted">{c}</td>
+                <td className={`py-1.5 text-right ${v === null || v === undefined ? "text-gg-muted" : "font-semibold"}`}>{show(v)}</td>
+              </tr>
+            ))}
+            <tr><td className="py-1.5 text-gg-muted">Other cities</td><td className="py-1.5 text-right font-semibold">{show(d.otherCities)}</td></tr>
+          </tbody>
+        </table>
+        {d.freeFrom ? <p className="mt-2 text-[12px] text-gg-muted">Free delivery on orders over {money(d.freeFrom)} from this shop.</p> : null}
+      </div>
+    </details>
+  );
+}
+
+// ───────────────────────── Saved ─────────────────────────
+export function Saved() {
+  const { ready, saved } = useShop();
+  const list = products.filter((p) => saved.includes(p.id));
+  return (
+    <Page search={false}>
+      <div className="px-4">
+        <h1 className="text-[22px] font-semibold text-gg-obsidian">Saved</h1>
+      </div>
+      {!ready ? <div className="h-64" /> : list.length === 0 ? (
+        <EmptyState title="Nothing saved yet" text="Tap the heart on any item to keep it here." action="Explore" href="/explore" />
+      ) : (
+        <div className="mt-4 grid grid-cols-2 gap-x-3 gap-y-6 px-4 sm:grid-cols-3 lg:grid-cols-4">
+          {list.map((p) => <ProductCard key={p.id} p={p} />)}
+        </div>
+      )}
+    </Page>
+  );
+}
+
+// ───────────────────────── Account ─────────────────────────
+export function Account() {
+  const { ready, user, signIn, signOut, orders, address } = useShop();
+  const router = useRouter();
+  const next = useSearchParams().get("next");
+  const [f, setF] = useState({ name: "", email: "", phone: "" });
+  const [err, setErr] = useState<Record<string, string>>({});
+
+  if (!ready) return <Page search={false}><div className="h-64" /></Page>;
+
+  if (!user)
+    return (
+      <Page search={false}>
+        <div className="mx-auto max-w-md px-4">
+          <h1 className="font-serif text-[30px] text-gg-obsidian">Welcome to Gogari</h1>
+          <p className="mt-1 text-[14px] text-gg-muted">Sign in to see your orders and saved addresses. You can also shop as a guest.</p>
+          <form
+            className="mt-6 space-y-4"
+            noValidate
+            onSubmit={(e) => {
+              e.preventDefault();
+              const er: Record<string, string> = {};
+              if (f.name.trim().length < 2) er.name = "Enter your name.";
+              if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) er.email = "Enter a valid email.";
+              setErr(er);
+              if (Object.keys(er).length) return;
+              signIn({ name: f.name.trim(), email: f.email.trim(), phone: f.phone.trim() });
+              if (next?.startsWith("/")) router.replace(next);
+            }}
+          >
+            <Field label="Name" autoComplete="name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} error={err.name} />
+            <Field label="Email" type="email" autoComplete="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} error={err.email} />
+            <Field label="Phone (optional)" type="tel" autoComplete="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
+            <Button type="submit" className="w-full">Continue</Button>
+            <p className="text-center text-[11px] text-gg-muted">Preview: accounts are kept in this browser until the server is connected.</p>
+          </form>
+          <SellerCard />
+        </div>
+      </Page>
+    );
+
+  return (
+    <Page search={false}>
+      <div className="mx-auto max-w-2xl px-4">
+        <div className="flex items-center gap-4 rounded-2xl bg-gg-stone p-5">
+          <span className="grid h-14 w-14 place-items-center rounded-full bg-gg-obsidian font-serif text-[22px] text-white">{user.name[0]?.toUpperCase()}</span>
+          <div className="min-w-0">
+            <p className="text-[18px] font-semibold">Hi, {user.name.split(" ")[0]}</p>
+            <p className="truncate text-[13px] text-gg-muted">{user.email}</p>
+          </div>
+        </div>
+
+        <section id="orders" className="mt-6 scroll-mt-4">
+          <h2 className="flex items-center gap-2 text-[17px] font-semibold"><Package className="h-5 w-5 text-gg-obsidian" /> My orders</h2>
+          {orders.length === 0 ? (
+            <p className="mt-2 text-[14px] text-gg-muted">No orders yet. <Link className="font-semibold text-gg-obsidian" href="/explore">Start shopping</Link></p>
+          ) : (
+            <ul className="mt-3 space-y-2">
+              {orders.map((o) => (
+                <li key={o.id}>
+                  <Link href={`/order/${o.id}`} className="flex items-center gap-3 rounded-xl border border-gg-border p-3 hover:border-gg-gold">
+                    <img src={o.lines[0]?.image} alt="" className="h-14 w-11 rounded-md object-cover object-top" />
+                    <div className="flex-1 text-[13px]">
+                      <p className="font-semibold">{o.id} · {money(o.total)}</p>
+                      <p className="text-gg-muted">{new Date(o.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })} · {o.lines.reduce((s, l) => s + l.qty, 0)} items · Sent to shop by email</p>
+                    </div>
+                    <ChevronRight className="h-5 w-5 text-gg-muted" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className="mt-6 overflow-hidden rounded-xl border border-gg-border">
+          <Row Icon={MapPin} title="Saved address" sub={address ? `${address.line1}, ${address.city}` : "Saved when you check out"} href="/checkout" />
+          <Row Icon={Heart} title="Saved items" sub="Your wishlist" href="/wishlist" />
+          <Row Icon={Mail} title="Help & support" sub="support@gogari.example" href="mailto:support@gogari.example" id="support" />
+          <Row Icon={Settings} title="Settings" sub="Notifications and privacy (coming soon)" />
+        </section>
+
+        <SellerCard />
+
+        <button type="button" onClick={signOut} className="mt-6 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-gg-border text-[14px] font-semibold text-gg-obsidian">
+          <LogOut className="h-4 w-4" /> Sign out
+        </button>
+      </div>
+    </Page>
+  );
+}
+
+function Row({ Icon, title, sub, href, id }: { Icon: React.ElementType; title: string; sub: string; href?: string; id?: string }) {
+  const inner = (
+    <>
+      <Icon className="h-5 w-5 text-gg-obsidian" strokeWidth={1.6} />
+      <span className="flex-1"><span className="block text-[14px] font-medium">{title}</span><span className="block text-[12px] text-gg-muted">{sub}</span></span>
+      {href && <ChevronRight className="h-5 w-5 text-gg-muted" />}
+    </>
+  );
+  const cls = "flex min-h-14 items-center gap-3 border-b border-gg-border px-4 py-3 last:border-0";
+  return href ? <Link id={id} href={href} className={cls}>{inner}</Link> : <div id={id} className={cls}>{inner}</div>;
+}
+
+function SellerCard() {
+  return (
+    <section id="seller" className="mt-6 scroll-mt-4 rounded-2xl bg-gg-ivory p-5">
+      <p className="flex items-center gap-2 font-serif text-[22px] text-gg-obsidian"><Store className="h-5 w-5" /> Sell on Gogari</p>
+      <p className="mt-1 text-[13px] text-gg-muted">Open your shop, list your products, and receive every order by email.</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button href="mailto:sellers@gogari.example?subject=I%20want%20to%20sell%20on%20Gogari" variant="outline">Become a seller</Button>
+        <Button href="/seller/delivery" variant="outline">Seller: delivery charges</Button>
+      </div>
+    </section>
+  );
+}
