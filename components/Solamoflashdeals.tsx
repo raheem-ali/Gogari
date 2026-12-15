@@ -8,7 +8,6 @@ import { ChevronLeft, ChevronRight, ArrowUpRight, Flame } from "lucide-react";
 import { getAllProducts, toCardProduct } from "@/lib/api-products";
 import { useCity } from "../app/context/CityContext";
 
-// @ts-expect-error Swiper CSS is loaded by the bundler and has no TypeScript declarations.
 import "swiper/css";
 
 // Only products discounted MORE than this percentage are shown

@@ -14,7 +14,7 @@
 
 //     subtotal, delivery_fee, total, currency
 //   }
-//   201 -> { order_id: "GS-12345" }
+//   201 -> { order_id: "GG-12345" }
 //   422 -> { message, errors: { field: [message] } }
 //
 // Until NEXT_PUBLIC_ORDERS_LIVE=true the site runs in PREVIEW: nothing is sent,
@@ -84,7 +84,7 @@ export async function placeOrder(o: Omit<Order, "id" | "createdAt" | "status">):
     id = String(data.order_id ?? data.id);
   } else {
     await new Promise((r) => setTimeout(r, 900));
-    id = `GS-${Math.floor(10000 + Math.random() * 89999)}`;
+    id = `GG-${Math.floor(10000 + Math.random() * 89999)}`;
   }
   return { ...o, id, createdAt: new Date().toISOString(), status: "placed" };
 }

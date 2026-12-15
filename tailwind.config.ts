@@ -9,16 +9,19 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        // Gogari brand palette (guidelines section 02)
+        // Gogari brand palette (Gogari_Branding.png, Dec 2026)
         gg: {
-          obsidian: "#191919", // primary text and actions
-          olive: "#343A32", // editorial campaigns
-          stone: "#E5DFD4", // category surfaces, selected states
-          ivory: "#F7F5F0", // main background
-          gold: "#B39A70", // decorative accent only, never small text
-          ink: "#191919",
-          muted: "#625E57",
-          border: "#E3DDD2",
+          obsidian: "#111111", // primary text, Add to cart, dark header
+          olive: "#2A2A2A", // hover on black buttons, dark promo panels
+          stone: "#F5F5F5", // selected states, soft surfaces
+          ivory: "#FFFFFF", // main background
+          gold: "#D4F542", // lime accent: Buy now, Shop now, badges, deals. Never as text on white
+          lime: "#D4F542",
+          ink: "#111111",
+          muted: "#5F5F5F",
+          border: "#E5E5E5",
+          surface: "#F5F5F5", // panels and photo backgrounds
+          green: "#1B7A3D", // ratings, discounts, free delivery
         },
         solamo: {
           green: "#79B900",

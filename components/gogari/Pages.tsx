@@ -3,12 +3,12 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { ChevronRight, Heart, LogOut, MapPin, Mail, Package, Search, Settings, Store } from "lucide-react";
-import { money, products, sellerBySlug, sellers, type Seller } from "@/lib/gogari/data";
+import { BadgeCheck, ChevronRight, Heart, LogOut, MapPin, Mail, Package, Search, Settings, Store } from "lucide-react";
+import { money, products, sellerBySlug, sellers, thumb, type Seller } from "@/lib/gogari/data";
 import { useShop } from "@/lib/gogari/shop";
 import { CITIES } from "@/lib/gogari/delivery";
 import { Page } from "./Shell";
-import { Button, EmptyState, Field, ProductCard } from "./ui";
+import { Button, EmptyState, Field, ProductCard, Stars } from "./ui";
 
 // ───────────────────────── Brands directory ─────────────────────────
 export function Brands() {
@@ -17,25 +17,25 @@ export function Brands() {
   return (
     <Page search={false}>
       <div className="px-4">
-        <h1 className="text-[22px] font-semibold text-gg-obsidian">Brands &amp; Boutiques</h1>
-        <p className="mt-1 text-[14px] text-gg-muted">Independent shops selling on Gogari.</p>
-        <label className="mt-4 flex h-12 items-center gap-3 rounded-full border border-gg-border px-4">
+        <h1 className="text-[22px] font-semibold text-gg-obsidian">All shops</h1>
+        <p className="mt-1 text-[14px] text-gg-muted">Menswear shops selling on Gogari.</p>
+        <label className="mt-4 flex h-12 items-center gap-3 rounded-lg border border-gg-border px-4">
           <Search className="h-5 w-5 text-gg-muted" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search brands" aria-label="Search brands" className="flex-1 bg-transparent text-[14px] outline-none" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search shops" aria-label="Search shops" className="flex-1 bg-transparent text-[14px] outline-none" />
         </label>
         {list.length === 0 ? (
-          <EmptyState title="No brands found" text="Try another name." action="See all brands" href="/brand" />
+          <EmptyState title="No shops found" text="Try another name." action="See all shops" href="/brand" />
         ) : (
-          <ul className="mt-5 grid gap-3 sm:grid-cols-2">
+          <ul className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {list.map((s) => {
               const n = products.filter((p) => p.seller === s.slug).length;
               return (
                 <li key={s.slug}>
-                  <Link href={`/brand/${s.slug}`} className="flex items-center gap-4 rounded-xl border border-gg-border p-4 hover:border-gg-gold">
+                  <Link href={`/brand/${s.slug}`} className="flex items-center gap-4 rounded-lg border border-gg-border p-4 hover:border-gg-obsidian">
                     <BrandLogo s={s} />
                     <div className="flex-1">
-                      <p className="text-[15px] font-semibold">{s.name}</p>
-                      <p className="text-[12px] text-gg-muted">{s.city} · {n} {n === 1 ? "product" : "products"}</p>
+                      <p className="flex items-center gap-1 text-[15px] font-semibold">{s.name}{s.verified && <BadgeCheck className="h-4 w-4 text-gg-green" aria-label="Verified shop" />}</p>
+                      <p className="text-[12px] text-gg-muted"><b className="text-gg-ink">{s.rating.toFixed(1)}</b> ({s.reviews}) · {s.city} · {n} {n === 1 ? "product" : "products"}</p>
                     </div>
                     <ChevronRight className="h-5 w-5 text-gg-muted" />
                   </Link>
@@ -51,7 +51,7 @@ export function Brands() {
 
 function BrandLogo({ s, big = false }: { s: Seller; big?: boolean }) {
   return (
-    <span className={`grid shrink-0 place-items-center rounded-full bg-gg-stone font-serif text-gg-obsidian ${big ? "h-20 w-20 text-[30px]" : "h-12 w-12 text-[20px]"}`}>
+    <span className={`grid shrink-0 place-items-center rounded-lg bg-gg-obsidian font-bold text-white ${big ? "h-20 w-20 text-[30px]" : "h-12 w-12 text-[20px]"}`}>
       {s.name[0]}
     </span>
   );
@@ -59,22 +59,22 @@ function BrandLogo({ s, big = false }: { s: Seller; big?: boolean }) {
 
 export function BrandProfile({ slug }: { slug: string }) {
   const s = sellerBySlug(slug);
-  if (!s) return <Page search={false}><EmptyState title="Shop not found" text="This shop may have moved." action="See all brands" href="/brand" /></Page>;
+  if (!s) return <Page search={false}><EmptyState title="Shop not found" text="This shop may have moved." action="See all shops" href="/brand" /></Page>;
   const list = products.filter((p) => p.seller === s.slug);
   return (
     <Page search={false}>
       <div className="px-4">
-        <div className="flex items-center gap-4 rounded-2xl bg-gg-ivory p-5">
+        <div className="flex items-center gap-4 rounded-lg bg-gg-surface p-5">
           <BrandLogo s={s} big />
           <div>
-            <h1 className="text-[22px] font-semibold">{s.name}</h1>
-            <p className="text-[13px] text-gg-muted">{s.city}</p>
+            <h1 className="flex items-center gap-1.5 text-[24px] font-bold tracking-tight">{s.name}{s.verified && <BadgeCheck className="h-5 w-5 text-gg-green" aria-label="Verified shop" />}</h1>
+            <p className="flex flex-wrap items-center gap-1.5 text-[13px] text-gg-muted"><b className="text-gg-ink">{s.rating.toFixed(1)}</b><Stars value={s.rating} size={14} /> {s.reviews} ratings · {s.city} · since {s.joined}</p>
             <p className="mt-1 text-[14px] text-gg-muted">{s.about}</p>
           </div>
         </div>
         <DeliveryTable slug={s.slug} />
-        <h2 className="mt-6 text-[18px] font-semibold text-gg-obsidian">Products ({list.length})</h2>
-        <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 lg:grid-cols-4">
+        <div className="mt-7 flex items-center justify-between"><h2 className="text-[19px] font-bold">Products ({list.length})</h2><Link href={`/explore?brand=${s.slug}`} className="min-h-9 text-[14px] font-semibold underline">Filter and sort</Link></div>
+        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           {list.map((p) => <ProductCard key={p.id} p={p} />)}
         </div>
       </div>
@@ -89,7 +89,7 @@ function DeliveryTable({ slug }: { slug: string }) {
   const rows = CITIES.map((c) => [c, Object.prototype.hasOwnProperty.call(d.rates, c) ? d.rates[c] : d.otherCities] as const);
   const show = (v: number | null | undefined) => (v === null || v === undefined ? "No delivery" : v === 0 ? "Free" : money(v));
   return (
-    <details className="mt-4 rounded-xl border border-gg-border">
+    <details className="mt-4 rounded-lg border border-gg-border">
       <summary className="flex min-h-12 cursor-pointer items-center px-4 text-[14px] font-semibold">Delivery charges by city · {d.days}</summary>
       <div className="border-t border-gg-border px-4 py-3">
         <table className="w-full text-[13px]">
@@ -116,12 +116,12 @@ export function Saved() {
   return (
     <Page search={false}>
       <div className="px-4">
-        <h1 className="text-[22px] font-semibold text-gg-obsidian">Saved</h1>
+        <h1 className="text-[24px] font-bold tracking-tight">Wishlist</h1>
       </div>
       {!ready ? <div className="h-64" /> : list.length === 0 ? (
-        <EmptyState title="Nothing saved yet" text="Tap the heart on any item to keep it here." action="Explore" href="/explore" />
+        <EmptyState title="Your wishlist is empty" text="Tap the heart on any item to keep it here." action="Start shopping" href="/explore" />
       ) : (
-        <div className="mt-4 grid grid-cols-2 gap-x-3 gap-y-6 px-4 sm:grid-cols-3 lg:grid-cols-4">
+        <div className="mt-4 grid grid-cols-2 gap-3 px-4 sm:grid-cols-3 lg:grid-cols-6">
           {list.map((p) => <ProductCard key={p.id} p={p} />)}
         </div>
       )}
@@ -143,8 +143,8 @@ export function Account() {
     return (
       <Page search={false}>
         <div className="mx-auto max-w-md px-4">
-          <h1 className="font-serif text-[30px] text-gg-obsidian">Welcome to Gogari</h1>
-          <p className="mt-1 text-[14px] text-gg-muted">Sign in to see your orders and saved addresses. You can also shop as a guest.</p>
+          <h1 className="text-[26px] font-bold tracking-tight">Log in to Gogari</h1>
+          <p className="mt-1 text-[14px] text-gg-muted">Log in to see your orders and saved addresses. You can also shop as a guest.</p>
           <form
             className="mt-6 space-y-4"
             noValidate
@@ -173,8 +173,8 @@ export function Account() {
   return (
     <Page search={false}>
       <div className="mx-auto max-w-2xl px-4">
-        <div className="flex items-center gap-4 rounded-2xl bg-gg-stone p-5">
-          <span className="grid h-14 w-14 place-items-center rounded-full bg-gg-obsidian font-serif text-[22px] text-white">{user.name[0]?.toUpperCase()}</span>
+        <div className="flex items-center gap-4 rounded-lg bg-gg-surface p-5">
+          <span className="grid h-14 w-14 place-items-center rounded-full bg-gg-obsidian text-[22px] font-bold text-white">{user.name[0]?.toUpperCase()}</span>
           <div className="min-w-0">
             <p className="text-[18px] font-semibold">Hi, {user.name.split(" ")[0]}</p>
             <p className="truncate text-[13px] text-gg-muted">{user.email}</p>
@@ -189,8 +189,8 @@ export function Account() {
             <ul className="mt-3 space-y-2">
               {orders.map((o) => (
                 <li key={o.id}>
-                  <Link href={`/order/${o.id}`} className="flex items-center gap-3 rounded-xl border border-gg-border p-3 hover:border-gg-gold">
-                    <img src={o.lines[0]?.image} alt="" className="h-14 w-11 rounded-md object-cover object-top" />
+                  <Link href={`/order/${o.id}`} className="flex items-center gap-3 rounded-lg border border-gg-border p-3 hover:border-gg-obsidian">
+                    <img src={thumb(o.lines[0]?.image ?? "")} alt="" className="h-14 w-11 rounded-md object-cover object-top" />
                     <div className="flex-1 text-[13px]">
                       <p className="font-semibold">{o.id} · {money(o.total)}</p>
                       <p className="text-gg-muted">{new Date(o.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })} · {o.lines.reduce((s, l) => s + l.qty, 0)} items · Sent to shop by email</p>
@@ -203,16 +203,16 @@ export function Account() {
           )}
         </section>
 
-        <section className="mt-6 overflow-hidden rounded-xl border border-gg-border">
+        <section className="mt-6 overflow-hidden rounded-lg border border-gg-border">
           <Row Icon={MapPin} title="Saved address" sub={address ? `${address.line1}, ${address.city}` : "Saved when you check out"} href="/checkout" />
-          <Row Icon={Heart} title="Saved items" sub="Your wishlist" href="/wishlist" />
+          <Row Icon={Heart} title="Wishlist" sub="Items you saved" href="/wishlist" />
           <Row Icon={Mail} title="Help & support" sub="support@gogari.example" href="mailto:support@gogari.example" id="support" />
           <Row Icon={Settings} title="Settings" sub="Notifications and privacy (coming soon)" />
         </section>
 
         <SellerCard />
 
-        <button type="button" onClick={signOut} className="mt-6 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-gg-border text-[14px] font-semibold text-gg-obsidian">
+        <button type="button" onClick={signOut} className="mt-6 flex min-h-12 w-full items-center justify-center gap-2 rounded-lg border border-gg-border text-[14px] font-semibold text-gg-obsidian">
           <LogOut className="h-4 w-4" /> Sign out
         </button>
       </div>
@@ -234,11 +234,11 @@ function Row({ Icon, title, sub, href, id }: { Icon: React.ElementType; title: s
 
 function SellerCard() {
   return (
-    <section id="seller" className="mt-6 scroll-mt-4 rounded-2xl bg-gg-ivory p-5">
-      <p className="flex items-center gap-2 font-serif text-[22px] text-gg-obsidian"><Store className="h-5 w-5" /> Sell on Gogari</p>
+    <section id="seller" className="mt-6 scroll-mt-4 rounded-lg bg-gg-surface p-5">
+      <p className="flex items-center gap-2 text-[19px] font-bold"><Store className="h-5 w-5" /> Sell on Gogari</p>
       <p className="mt-1 text-[13px] text-gg-muted">Open your shop, list your products, and receive every order by email.</p>
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button href="mailto:sellers@gogari.example?subject=I%20want%20to%20sell%20on%20Gogari" variant="outline">Become a seller</Button>
+        <Button href="/become-a-seller" variant="outline">Become a seller</Button>
         <Button href="/seller/delivery" variant="outline">Seller: delivery charges</Button>
       </div>
     </section>

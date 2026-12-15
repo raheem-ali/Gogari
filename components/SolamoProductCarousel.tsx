@@ -9,7 +9,6 @@ import { DummyProduct } from "@/lib/dummy-products";
 import { getAllProducts, toCardProduct } from "@/lib/api-products";
 import { useCity } from "../app/context/CityContext";
 import ProductCard from "./ProductCard";
-// @ts-expect-error Swiper's stylesheet is a side-effect import without module types.
 import "swiper/css";
 
 const MAX_ITEMS = 1200;

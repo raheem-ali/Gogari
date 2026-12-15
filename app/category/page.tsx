@@ -1,6 +1,7 @@
-import { redirect } from "next/navigation";
+import { Categories } from "@/components/gogari/Market";
 
-// Old Solamo page: Gogari uses /explore.
+export const metadata = { title: "Categories" };
+
 export default function Page() {
-  redirect("/explore");
+  return <Categories />;
 }

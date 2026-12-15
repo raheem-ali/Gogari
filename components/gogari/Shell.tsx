@@ -2,117 +2,229 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
-import { Heart, Home, LayoutGrid, Search, ShoppingBag, User } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Check, ChevronDown, Heart, Home, LayoutGrid, MapPin, Package, Percent, Search, ShoppingCart, Store, User, X } from "lucide-react";
+import { categories, money, products, sellers, thumb } from "@/lib/gogari/data";
+import { CITIES, OTHER_CITY } from "@/lib/gogari/delivery";
 import { useShop } from "@/lib/gogari/shop";
 
-export const NAV = [
+/** Content width shared by the header and every page. */
+export const WRAP = "mx-auto w-full max-w-[1400px] px-4 lg:px-6";
+
+const TABS = [
   { href: "/", label: "Home", Icon: Home },
-  { href: "/explore", label: "Explore", Icon: LayoutGrid },
-  { href: "/wishlist", label: "Saved", Icon: Heart },
-  { href: "/cart", label: "Bag", Icon: ShoppingBag },
+  { href: "/category", label: "Categories", Icon: LayoutGrid },
+  { href: "/explore?service=sale", label: "Deals", Icon: Percent },
+  { href: "/cart", label: "Cart", Icon: ShoppingCart },
   { href: "/account", label: "Account", Icon: User },
 ];
 
-const isActive = (path: string, href: string) => (href === "/" ? path === "/" : path.startsWith(href));
-
-export function Wordmark({ className = "h-10" }: { className?: string }) {
-  // G monogram + GOGARI wordmark, cut from the brand concept board. Swap for SVG files when the final logo is ready.
+/** "gogari" wordmark. `light` = black text for a white header, otherwise white text for the black header. */
+export function Wordmark({ className = "h-8", light = false }: { className?: string; light?: boolean }) {
   return (
-    <span className={`flex items-center gap-2.5 ${className}`}>
-      <img src="/gogari/logo-mark.png" alt="" aria-hidden className="h-full w-auto" />
-      <img src="/gogari/logo-wordmark.png" alt="Gogari" className="h-[42%] w-auto" />
+    <span className={`flex items-center ${className}`}>
+      <img src={light ? "/gogari/logo-wordmark.png" : "/gogari/logo-wordmark-white.png"} alt="Gogari" className="h-full w-auto" />
     </span>
   );
 }
 
-export function LogoFull({ className = "h-24" }: { className?: string }) {
-  return <img src="/gogari/logo-full.png" alt="Gogari, men's clothing marketplace" className={`${className} w-auto`} />;
+function CountBadge({ n }: { n: number }) {
+  if (!n) return null;
+  return <span className="absolute -right-2 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-gg-gold px-1 text-[11px] font-bold text-gg-obsidian">{n}</span>;
 }
 
-export function BagButton() {
-  const { bagCount } = useShop();
+/** "Deliver to <city>" in the header. Delivery charges everywhere follow this. */
+function CityButton({ className = "", light }: { className?: string; light: boolean }) {
+  const { city, setCity } = useShop();
   return (
-    <Link href="/cart" aria-label={`Shopping bag, ${bagCount} items`} className="relative grid h-11 w-11 place-items-center text-gg-obsidian">
-      <ShoppingBag className="h-6 w-6" strokeWidth={1.7} />
-      {bagCount > 0 && (
-        <span className="absolute right-0.5 top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-gg-obsidian px-1 text-[11px] font-semibold text-white">{bagCount}</span>
-      )}
-    </Link>
+    <label className={`relative flex min-h-10 cursor-pointer items-center gap-1.5 ${light ? "text-gg-ink" : "text-white"} ${className}`}>
+      <MapPin className="h-[18px] w-[18px] shrink-0" strokeWidth={1.8} />
+      <span className="whitespace-nowrap text-[13px]"><span className={light ? "text-gg-muted" : "text-white/70"}>Deliver to </span><b className="font-semibold">{city}</b></span>
+      <ChevronDown className="h-4 w-4 shrink-0" />
+      <select value={city} onChange={(e) => setCity(e.target.value)} aria-label="Delivery city" className="absolute inset-0 cursor-pointer text-gg-ink opacity-0">
+        {[...CITIES, OTHER_CITY].map((c) => <option key={c}>{c}</option>)}
+      </select>
+    </label>
   );
 }
 
-export function SearchBox({ initial = "", autoFocus = false }: { initial?: string; autoFocus?: boolean }) {
+/** Search with suggestions: categories, sellers and products. */
+export function SearchBox({ initial = "", light = false }: { initial?: string; light?: boolean }) {
   const router = useRouter();
   const [q, setQ] = useState(initial);
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLFormElement>(null);
+  useEffect(() => setQ(initial), [initial]);
+  useEffect(() => {
+    const close = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, []);
+
+  const s = q.trim().toLowerCase();
+  const hits = useMemo(() => {
+    if (s.length < 2) return null;
+    return {
+      cats: categories.flatMap((c) => [{ name: c.name, href: `/explore?category=${c.slug}` }, ...c.subs.map((x) => ({ name: x.name, href: `/explore?category=${c.slug}&sub=${x.slug}` }))]).filter((x) => x.name.toLowerCase().includes(s)).slice(0, 4),
+      shops: sellers.filter((x) => x.name.toLowerCase().includes(s)).slice(0, 2),
+      items: products.filter((p) => p.name.toLowerCase().includes(s)).slice(0, 5),
+    };
+  }, [s]);
+  const any = hits && (hits.cats.length || hits.shops.length || hits.items.length);
+  const go = (href: string) => { setOpen(false); router.push(href); };
+
   return (
     <form
+      ref={box}
       role="search"
+      onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
       onSubmit={(e) => {
         e.preventDefault();
-        router.push(q.trim() ? `/explore?q=${encodeURIComponent(q.trim())}` : "/explore");
+        (document.activeElement as HTMLElement | null)?.blur();
+        go(q.trim() ? `/explore?q=${encodeURIComponent(q.trim())}` : "/explore");
       }}
-      className="flex h-12 items-center gap-3 rounded-lg border border-gg-border bg-white px-4 focus-within:border-gg-obsidian"
+      className="relative"
     >
-      <Search className="h-5 w-5 shrink-0 text-gg-muted" strokeWidth={1.8} />
-      <input
-        value={q}
-        autoFocus={autoFocus}
-        onChange={(e) => setQ(e.target.value)}
-        placeholder="Search shirts, kurtas, jackets, shoes"
-        aria-label="Search products"
-        className="min-w-0 flex-1 bg-transparent text-[14px] outline-none placeholder:text-gg-muted"
-      />
+      <div className={`flex h-11 items-center gap-2.5 rounded-lg ${light ? "bg-gg-surface ring-1 ring-gg-border" : "bg-white"} pl-3.5 pr-1 text-gg-ink focus-within:ring-2 focus-within:ring-gg-gold`}>
+        <Search className="h-5 w-5 shrink-0 text-gg-muted" strokeWidth={1.9} />
+        <input
+          value={q}
+          onFocus={() => setOpen(true)}
+          onChange={(e) => { setQ(e.target.value); setOpen(true); }}
+          placeholder="Search shirts, kurtas, watches and shops"
+          aria-label="Search products"
+          autoComplete="off"
+          className="min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-gg-muted"
+        />
+        {q && <button type="button" aria-label="Clear search" onClick={() => setQ("")} className="grid h-9 w-9 place-items-center text-gg-muted"><X className="h-4 w-4" /></button>}
+      </div>
+      {open && any ? (
+        <div className="absolute inset-x-0 top-[calc(100%+6px)] z-50 max-h-[70vh] overflow-y-auto rounded-lg border border-gg-border bg-white py-2 text-gg-ink shadow-xl">
+          {hits!.cats.map((c) => (
+            <button key={c.href} type="button" onClick={() => go(c.href)} className="flex min-h-10 w-full items-center gap-3 px-4 text-left text-[14px] hover:bg-gg-surface"><Search className="h-4 w-4 text-gg-muted" />{c.name}<span className="ml-auto text-[12px] text-gg-muted">Category</span></button>
+          ))}
+          {hits!.shops.map((c) => (
+            <button key={c.slug} type="button" onClick={() => go(`/brand/${c.slug}`)} className="flex min-h-10 w-full items-center gap-3 px-4 text-left text-[14px] hover:bg-gg-surface"><Store className="h-4 w-4 text-gg-muted" />{c.name}<span className="ml-auto text-[12px] text-gg-muted">Shop</span></button>
+          ))}
+          {hits!.items.map((p) => (
+            <button key={p.id} type="button" onClick={() => go(`/product/${p.slug}`)} className="flex min-h-14 w-full items-center gap-3 px-4 py-1.5 text-left text-[14px] hover:bg-gg-surface">
+              <img src={thumb(p.images[0])} alt="" className="h-11 w-9 rounded object-cover" />
+              <span className="min-w-0 flex-1 truncate">{p.name}</span>
+              <span className="text-[13px] font-semibold">{money(p.price)}</span>
+            </button>
+          ))}
+        </div>
+      ) : null}
     </form>
   );
 }
 
-export function Header({ search = true }: { search?: boolean }) {
+/** Strip under the header: every category, with its sub-categories on hover. Black when the header is white. */
+function CategoryStrip({ light, phone }: { light: boolean; phone: boolean }) {
+  const [on, setOn] = useState<string | null>(null);
   const path = usePathname();
+  useEffect(() => setOn(null), [path]);
+  const cat = categories.find((c) => c.slug === on);
+  const top = cat ? products.filter((p) => p.category === cat.slug).sort((a, b) => b.sold - a.sold).slice(0, 4) : [];
   return (
-    <header className="relative z-30 border-b border-gg-border/70 bg-gg-ivory">
-      <div className="relative mx-auto max-w-6xl px-4 pb-3 pt-3 md:pb-4">
-        <div className="flex items-center">
-          {/* desktop nav */}
-          <nav className="hidden flex-1 items-center gap-6 md:flex">
-            {[NAV[1], { href: "/brand", label: "Stores" }].map((n) => (
-              <Link key={n.href} href={n.href} className={`text-[13px] font-medium ${isActive(path, n.href) ? "text-gg-obsidian" : "text-gg-muted hover:text-gg-ink"}`}>
-                {n.label}
-              </Link>
-            ))}
-          </nav>
-          <div className="w-[88px] md:hidden" />
-          <Link href="/" className="mx-auto" aria-label="Gogari home">
-            <Wordmark className="h-10 md:h-12" />
-          </Link>
-          <div className="flex flex-1 items-center justify-end">
-            <Link href="/account" className="mr-1 hidden text-[13px] font-medium text-gg-muted hover:text-gg-ink md:block">Account</Link>
-            <Link href="/wishlist" aria-label="Saved items" className="grid h-11 w-11 place-items-center text-gg-obsidian">
-              <Heart className="h-6 w-6" strokeWidth={1.7} />
+    <div className={`relative md:block ${phone ? "" : "hidden"} ${light ? "bg-gg-obsidian text-white" : "border-b border-gg-border bg-white"}`} onMouseLeave={() => setOn(null)}>
+      <div className={`${WRAP} flex items-center gap-5`}>
+        <nav aria-label="Categories" className="no-scrollbar flex flex-1 gap-5 overflow-x-auto">
+          {categories.map((c) => (
+            <Link
+              key={c.slug}
+              href={`/explore?category=${c.slug}`}
+              onMouseEnter={() => setOn(c.slug)}
+              onFocus={() => setOn(c.slug)}
+              onClick={() => setOn(null)}
+              className={`whitespace-nowrap border-b-2 py-3 text-[14px] font-medium ${on === c.slug ? (light ? "border-gg-obsidian" : "border-gg-gold") : "border-transparent"}`}
+            >
+              {c.name}
             </Link>
-            <BagButton />
+          ))}
+        </nav>
+        <Link href="/explore?service=sale" className="my-1.5 hidden whitespace-nowrap rounded-full bg-gg-gold md:block px-4 py-1.5 text-[13px] font-semibold text-gg-obsidian">Today&apos;s deals</Link>
+      </div>
+      {cat && (
+        <div className="absolute inset-x-0 top-full z-40 hidden border-b border-gg-border bg-white text-gg-ink shadow-lg md:block">
+          <div className={`${WRAP} grid grid-cols-[220px_1fr] gap-8 py-6`}>
+            <div>
+              <p className="mb-2 text-[15px] font-semibold">{cat.name}</p>
+              <ul>
+                {cat.subs.map((x) => (
+                  <li key={x.slug}><Link onClick={() => setOn(null)} href={`/explore?category=${cat.slug}&sub=${x.slug}`} className="block py-1.5 text-[14px] text-gg-muted hover:text-gg-ink">{x.name}</Link></li>
+                ))}
+                <li><Link onClick={() => setOn(null)} href={`/explore?category=${cat.slug}`} className="block py-1.5 text-[14px] font-semibold">View all</Link></li>
+              </ul>
+            </div>
+            <div className="grid grid-cols-4 gap-4">
+              {top.map((p) => (
+                <Link key={p.id} onClick={() => setOn(null)} href={`/product/${p.slug}`} className="flex items-center gap-3">
+                  <img src={thumb(p.images[0])} alt="" className="h-28 w-[90px] shrink-0 rounded-md object-cover" />
+                  <span><span className="line-clamp-2 text-[13px]">{p.name}</span><b className="text-[14px]">{money(p.price)}</b></span>
+                </Link>
+              ))}
+            </div>
           </div>
         </div>
-        {search && (
-          <div className="mt-3 md:mx-auto md:max-w-2xl">
-            <SearchBox />
+      )}
+    </div>
+  );
+}
+
+/** Home 2 turns the white header on, Home 1 turns it off. Other pages keep the last choice. */
+function useLight() {
+  const path = usePathname();
+  const { look, setLook } = useShop();
+  useEffect(() => {
+    if (path === "/home-2") setLook("light");
+    else if (path === "/") setLook("dark");
+  }, [path, setLook]);
+  return path === "/home-2" || (path !== "/" && look === "light");
+}
+
+export function Header({ query = "" }: { query?: string }) {
+  const { bagCount, saved, user } = useShop();
+  const light = useLight();
+  const path = usePathname();
+  const link = `flex min-h-10 items-center gap-2 whitespace-nowrap text-[14px] font-medium ${light ? "text-gg-ink hover:text-gg-muted" : "text-white hover:text-gg-stone"}`;
+  return (
+    <header className="sticky top-0 z-40">
+      <div className={light ? "bg-white" : "bg-gg-obsidian"}>
+        <div className={`${WRAP} py-2.5`}>
+          <div className="flex items-center gap-4 lg:gap-6">
+            <Link href={light ? "/home-2" : "/"} aria-label="Gogari home" className="shrink-0"><Wordmark light={light} className="h-8 md:h-9" /></Link>
+            <CityButton light={light} className="ml-auto md:ml-0" />
+            <div className="hidden min-w-0 flex-1 md:block"><SearchBox initial={query} light={light} /></div>
+            <nav aria-label="Your account" className="hidden items-center gap-5 md:flex lg:gap-6">
+              <Link href="/account" className={link}><User className="h-5 w-5" strokeWidth={1.7} /><span className="hidden xl:inline">{user ? user.name.split(" ")[0] : "Log in"}</span></Link>
+              <Link href="/account#orders" className={link} aria-label="Orders"><Package className="h-5 w-5" strokeWidth={1.7} /><span className="hidden xl:inline">Orders</span></Link>
+              <Link href="/wishlist" className={link} aria-label={`Wishlist, ${saved.length} items`}><span className="relative"><Heart className="h-5 w-5" strokeWidth={1.7} /><CountBadge n={saved.length} /></span><span className="ml-1 hidden xl:inline">Wishlist</span></Link>
+              <Link href="/cart" className={link} aria-label={`Cart, ${bagCount} items`}><span className="relative"><ShoppingCart className="h-5 w-5" strokeWidth={1.7} /><CountBadge n={bagCount} /></span><span className="ml-1 hidden xl:inline">Cart</span></Link>
+            </nav>
+            <Link href="/wishlist" aria-label={`Wishlist, ${saved.length} items`} className={`grid h-10 w-8 place-items-center md:hidden ${light ? "text-gg-ink" : "text-white"}`}><span className="relative"><Heart className="h-[22px] w-[22px]" strokeWidth={1.7} /><CountBadge n={saved.length} /></span></Link>
           </div>
-        )}
+          <div className="mt-2 md:hidden"><SearchBox initial={query} light={light} /></div>
+        </div>
       </div>
+      <CategoryStrip light={light} phone={path === "/home-2"} />
     </header>
   );
 }
 
 export function BottomNav() {
   const path = usePathname();
+  const { bagCount, look } = useShop();
+  const home = path === "/home-2" || (path !== "/" && look === "light") ? "/home-2" : "/";
   return (
     <nav aria-label="Main" className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-gg-border bg-white md:hidden">
       <div className="mx-auto grid h-16 max-w-lg grid-cols-5">
-        {NAV.map(({ href, label, Icon }) => {
-          const on = isActive(path, href);
+        {TABS.map(({ href: to, label, Icon }) => {
+          const href = to === "/" ? home : to;
+          const on = path === href;
           return (
-            <Link key={href} href={href} aria-current={on ? "page" : undefined} className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${on ? "text-gg-obsidian" : "text-gg-muted"}`}>
-              <Icon className="h-6 w-6" strokeWidth={on ? 2.1 : 1.6} fill={on && label === "Home" ? "currentColor" : "none"} />
+            <Link key={href} href={href} aria-current={on ? "page" : undefined} className={`flex flex-col items-center justify-center gap-1 text-[11px] ${on ? "font-semibold text-gg-obsidian" : "font-medium text-gg-muted"}`}>
+              <span className="relative"><Icon className="h-[22px] w-[22px]" strokeWidth={on ? 2.2 : 1.7} />{label === "Cart" && <CountBadge n={bagCount} />}</span>
               {label}
             </Link>
           );
@@ -123,46 +235,56 @@ export function BottomNav() {
 }
 
 export function Footer() {
+  const col = "space-y-2.5 text-[13px] text-white/70 [&_a:hover]:text-white";
   return (
-    <footer className="mt-12 hidden border-t border-gg-border bg-gg-ivory md:block">
-      <div className="mx-auto grid max-w-6xl grid-cols-4 gap-8 px-4 py-10 text-[13px] text-gg-muted">
-        <div>
-          <LogoFull className="h-24" />
-          <p className="mt-3 leading-relaxed">The Modern Man&apos;s Wardrobe. Menswear from independent stores across Pakistan.</p>
+    <footer className="mt-14 bg-gg-obsidian text-white">
+      <div className={`${WRAP} grid grid-cols-2 gap-8 py-10 md:grid-cols-5`}>
+        <div className="col-span-2 md:col-span-1">
+          <Wordmark className="h-9" />
+          <p className="mt-3 max-w-[260px] text-[13px] leading-relaxed text-white/70">Menswear from shops across Pakistan. Each shop sets its own delivery charge for your city.</p>
         </div>
-        <div>
-          <p className="mb-3 font-semibold text-gg-ink">Shop</p>
-          <ul className="space-y-2">
-            <li><Link href="/explore?category=shirts">Shirts</Link></li>
-            <li><Link href="/explore?category=traditional">Traditional Wear</Link></li>
-            <li><Link href="/explore?category=footwear">Footwear</Link></li>
-          </ul>
-        </div>
-        <div>
-          <p className="mb-3 font-semibold text-gg-ink">Help</p>
-          <ul className="space-y-2">
-            <li><Link href="/account#orders">Your orders</Link></li>
-            <li><Link href="/account#support">Contact support</Link></li>
-          </ul>
-        </div>
-        <div>
-          <p className="mb-3 font-semibold text-gg-ink">Sell on Gogari</p>
-          <p className="leading-relaxed">Open a shop and receive orders by email.</p>
-          <Link href="/account#seller" className="mt-2 inline-block font-semibold text-gg-obsidian">Start selling →</Link>
-        </div>
+        <div><p className="mb-3 text-[14px] font-semibold">Categories</p><ul className={col}>{categories.slice(0, 6).map((c) => <li key={c.slug}><Link href={`/explore?category=${c.slug}`}>{c.name}</Link></li>)}</ul></div>
+        <div><p className="mb-3 text-[14px] font-semibold">More</p><ul className={col}>{categories.slice(6).map((c) => <li key={c.slug}><Link href={`/explore?category=${c.slug}`}>{c.name}</Link></li>)}</ul></div>
+        <div><p className="mb-3 text-[14px] font-semibold">Shopping</p><ul className={col}><li><Link href="/account#orders">Your orders</Link></li><li><Link href="/wishlist">Wishlist</Link></li><li><Link href="/brand">All shops</Link></li><li><Link href="/account#support">Help and support</Link></li></ul></div>
+        <div><p className="mb-3 text-[14px] font-semibold">Sell on Gogari</p><ul className={col}><li><Link href="/become-a-seller">Open a shop</Link></li><li><Link href="/seller/delivery">Delivery charges</Link></li></ul></div>
       </div>
+      <div className={WRAP}><p className="border-t border-white/15 py-4 text-[12px] text-white/60">Preview catalogue: products, prices, ratings and shops are samples until the server is connected.</p></div>
     </footer>
   );
 }
 
-/** Page frame used by every Gogari page. */
-export function Page({ children, search = true, header = true }: { children: React.ReactNode; search?: boolean; header?: boolean }) {
+/** Shows for a few seconds after an item goes in the cart. */
+function AddedMessage() {
+  const { added, hideAdded, bagCount } = useShop();
+  const path = usePathname();
+  useEffect(() => {
+    if (!added) return;
+    const t = setTimeout(hideAdded, 4500);
+    return () => clearTimeout(t);
+  }, [added, hideAdded]);
+  const p = added && products.find((x) => x.id === added.line.productId);
+  if (!added || !p || path === "/cart") return null;
   return (
-    <div className="min-h-screen bg-gg-ivory pb-24 md:pb-0">
-      {header && <Header search={search} />}
-      <main className="mx-auto max-w-6xl">{children}</main>
+    <div key={added.at} role="status" className="fixed inset-x-3 top-[120px] z-50 rounded-lg border border-gg-border bg-white p-3 shadow-xl md:inset-x-auto md:right-6 md:top-[76px] md:w-[350px]">
+      <div className="flex items-center gap-3">
+        <img src={thumb(p.images[0])} alt="" className="h-16 w-[52px] shrink-0 rounded-md object-cover object-top" />
+        <p className="min-w-0 flex-1 text-[14px]"><span className="flex items-center gap-1 font-semibold text-gg-green"><Check className="h-4 w-4" /> Added to cart</span><span className="block truncate">{p.name}</span><span className="text-[12px] text-gg-muted">{added.line.color}{added.line.size === "One size" ? "" : `, size ${added.line.size}`}</span></p>
+        <button type="button" onClick={hideAdded} aria-label="Close message" className="grid h-9 w-9 shrink-0 place-items-center self-start"><X className="h-4 w-4" /></button>
+      </div>
+      <Link href="/cart" onClick={hideAdded} className="mt-3 flex min-h-10 items-center justify-center rounded-lg bg-gg-obsidian text-[14px] font-semibold text-white">View cart ({bagCount})</Link>
+    </div>
+  );
+}
+
+/** Page frame used by every Gogari page. */
+export function Page({ children, query = "", flush = false }: { children: React.ReactNode; query?: string; flush?: boolean; search?: boolean }) {
+  return (
+    <div className="flex min-h-screen flex-col bg-white pb-16 md:pb-0">
+      <Header query={query} />
+      <main className={`mx-auto w-full max-w-[1400px] flex-1 lg:px-2 ${flush ? "" : "pt-5"}`}>{children}</main>
       <Footer />
       <BottomNav />
+      <AddedMessage />
     </div>
   );
 }

@@ -4,11 +4,11 @@ import { CityProvider } from "./context/CityContext";
 import { ShopProvider } from "@/lib/gogari/shop";
 
 export const metadata: Metadata = {
-  title: { default: "Gogari | The Modern Man's Wardrobe", template: "%s | Gogari" },
+  title: { default: "Gogari | Men's fashion marketplace in Pakistan", template: "%s | Gogari" },
   description: "Shirts, trousers, outerwear, traditional wear and footwear for men from independent stores, in one place.",
 };
 
-export const viewport: Viewport = { themeColor: "#191919", width: "device-width", initialScale: 1, viewportFit: "cover" };
+export const viewport: Viewport = { themeColor: "#111111", width: "device-width", initialScale: 1, viewportFit: "cover" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -21,7 +21,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           rel="stylesheet"
         />
       </head>
-      <body className="font-inter antialiased bg-gg-ivory text-gg-ink">
+      <body className="font-inter antialiased bg-white text-gg-ink">
         <CityProvider>
           <ShopProvider>{children}</ShopProvider>
         </CityProvider>

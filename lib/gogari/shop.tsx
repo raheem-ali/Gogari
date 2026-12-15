@@ -25,7 +25,24 @@ export type Order = {
   status: "placed";
 };
 
+export type Review = { rating: number; name: string; text: string; date: string };
+
+/** Most a customer can put in the cart: 10, or what the shop has left. */
+export const maxQtyOf = (productId: string) => Math.min(10, productById(productId)?.stock ?? 10);
+
 type Shop = {
+  /** "light" = white header with a black category bar (Home 2). "dark" = the first design. */
+  look: "dark" | "light";
+  setLook: (l: "dark" | "light") => void;
+  /** Last item put in the cart, for the message at the top of the page. */
+  added: { line: BagLine; at: number } | null;
+  hideAdded: () => void;
+  /** Product ids, newest first. */
+  viewed: string[];
+  markViewed: (id: string) => void;
+  /** Reviews written in this browser. Backend to build: GET/POST /products/:id/reviews. */
+  reviews: Record<string, Review[]>;
+  addReview: (id: string, r: Review) => void;
   ready: boolean;
   bag: BagLine[];
   bagCount: number;
@@ -52,7 +69,7 @@ type Shop = {
 };
 
 const Ctx = createContext<Shop | null>(null);
-const K = { bag: "gg_bag", saved: "gg_saved", user: "gg_user", address: "gg_address", orders: "gg_orders", city: "gg_city", delivery: "gg_seller_delivery" };
+const K = { bag: "gg_bag", saved: "gg_saved", user: "gg_user", address: "gg_address", orders: "gg_orders", city: "gg_city", delivery: "gg_seller_delivery", viewed: "gg_viewed", reviews: "gg_reviews" };
 
 function load<T>(k: string, fallback: T): T {
   try {
@@ -73,7 +90,19 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
   const [city, setCity] = useState("Karachi");
   const [deliveryEdits, setDeliveryEdits] = useState<Record<string, DeliverySettings>>({});
 
+  const [look, setLookState] = useState<"dark" | "light">("dark");
+  const setLook = useCallback((l: "dark" | "light") => { setLookState(l); sessionStorage.setItem("gg_look", l); }, []);
+  const [viewed, setViewed] = useState<string[]>([]);
+  const [reviews, setReviews] = useState<Record<string, Review[]>>({});
+  const [added, setAdded] = useState<Shop["added"]>(null);
+  const hideAdded = useCallback(() => setAdded(null), []);
+  const markViewed = useCallback((id: string) => setViewed((v) => [id, ...v.filter((x) => x !== id)].slice(0, 13)), []);
+
   useEffect(() => {
+    // Product pages mark themselves as viewed before this runs, so keep those first.
+    setViewed((v) => [...new Set([...v, ...load<string[]>(K.viewed, [])])].slice(0, 13));
+    if (sessionStorage.getItem("gg_look") === "light") setLookState("light");
+    setReviews(load(K.reviews, {}));
     setBag(load(K.bag, []));
     setSaved(load(K.saved, []));
     setUser(load(K.user, null));
@@ -92,23 +121,35 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => { if (ready) localStorage.setItem(K.city, JSON.stringify(city)); }, [city, ready]);
   useEffect(() => { if (ready) localStorage.setItem(K.delivery, JSON.stringify(deliveryEdits)); }, [deliveryEdits, ready]);
 
+  useEffect(() => { if (ready) localStorage.setItem(K.viewed, JSON.stringify(viewed)); }, [viewed, ready]);
+  useEffect(() => { if (ready) localStorage.setItem(K.reviews, JSON.stringify(reviews)); }, [reviews, ready]);
+
   const addToBag = useCallback((l: BagLine) => {
+    setAdded({ line: l, at: Date.now() });
     setBag((b) => {
       const i = b.findIndex((x) => x.productId === l.productId && x.size === l.size && x.color === l.color);
       if (i < 0) return [...b, l];
       const n = [...b];
-      n[i] = { ...n[i], qty: Math.min(n[i].qty + l.qty, 10) };
+      n[i] = { ...n[i], qty: Math.min(n[i].qty + l.qty, maxQtyOf(l.productId)) };
       return n;
     });
   }, []);
 
   const value = useMemo<Shop>(
     () => ({
+      look,
+      setLook,
+      added,
+      hideAdded,
+      viewed,
+      markViewed,
+      reviews,
+      addReview: (id, r) => setReviews((x) => ({ ...x, [id]: [r, ...(x[id] ?? [])] })),
       ready,
       bag,
       bagCount: bag.reduce((s, l) => s + l.qty, 0),
       addToBag,
-      setQty: (i, qty) => setBag((b) => b.map((l, j) => (j === i ? { ...l, qty: Math.max(1, Math.min(qty, 10)) } : l))),
+      setQty: (i, qty) => setBag((b) => b.map((l, j) => (j === i ? { ...l, qty: Math.max(1, Math.min(qty, maxQtyOf(l.productId))) } : l))),
       removeLine: (i) => setBag((b) => b.filter((_, j) => j !== i)),
       clearBag: () => setBag([]),
       saved,
@@ -126,7 +167,7 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
       deliveryOf: (slug) => deliveryEdits[slug] ?? sellerBySlug(slug)?.delivery,
       saveDelivery: (slug, d) => setDeliveryEdits((e) => ({ ...e, [slug]: d })),
     }),
-    [ready, bag, saved, user, address, orders, addToBag, city, deliveryEdits],
+    [look, setLook, added, hideAdded, viewed, markViewed, reviews, ready, bag, saved, user, address, orders, addToBag, city, deliveryEdits],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

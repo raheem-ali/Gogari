@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { Lock, Mail, MapPin, Minus, Plus, Trash2, Truck } from "lucide-react";
-import { money, sellerBySlug } from "@/lib/gogari/data";
-import { productById, useShop, type Address, type OrderLine } from "@/lib/gogari/shop";
+import { Heart, Lock, Mail, MapPin, Minus, Plus, Trash2, Truck } from "lucide-react";
+import { money, products, sellerBySlug, thumb } from "@/lib/gogari/data";
+import { maxQtyOf, productById, useShop, type Address, type OrderLine } from "@/lib/gogari/shop";
 import { ORDERS_LIVE, OrderError, groupBySeller, placeOrder } from "@/lib/gogari/orders";
 import { CITIES, OTHER_CITY, quote, type DeliveryQuote } from "@/lib/gogari/delivery";
 import { Page } from "./Shell";
-import { Button, EmptyState, Field } from "./ui";
+import { Button, EmptyState, Field, FreeDeliveryBar, ProductCard, RecentlyViewed } from "./ui";
 
 function useLines(): OrderLine[] {
   const { bag } = useShop();
@@ -76,7 +76,7 @@ function Totals({ subtotal, delivery }: { subtotal: number; delivery: number }) 
 
 // ───────────────────────── Bag ─────────────────────────
 export function Bag() {
-  const { ready, bag, setQty, removeLine } = useShop();
+  const { ready, bag, bagCount, setQty, removeLine, isSaved, toggleSaved } = useShop();
   const lines = useLines();
   const groups = groupBySeller(lines);
   const subtotal = lines.reduce((s, l) => s + l.price * l.qty, 0);
@@ -86,17 +86,25 @@ export function Bag() {
   if (lines.length === 0)
     return (
       <Page search={false}>
-        <EmptyState title="Your bag is empty" text="Find something you love and add it to your bag." action="Explore" href="/explore" />
+        <EmptyState title="Your cart is empty" text="Find something you love and add it to your cart." action="Start shopping" href="/explore" />
+        <RecentlyViewed />
       </Page>
     );
+
+  const inCart = new Set(lines.map((l) => l.productId));
+  const shops = new Set(lines.map((l) => l.seller));
+  // Same shops first: their items share one delivery charge.
+  const more = products.filter((p) => !inCart.has(p.id) && p.stock > 0).sort((a, b) => Number(shops.has(b.seller)) - Number(shops.has(a.seller)) || b.sold - a.sold).slice(0, 12);
+  const saving = lines.reduce((s, l) => s + ((productById(l.productId)?.compareAt ?? l.price) - l.price) * l.qty, 0);
+  const canPay = del.blocked.length === 0;
 
   return (
     <Page search={false}>
       <div className="px-4 md:grid md:grid-cols-[1fr_340px] md:gap-8">
         <div>
-          <h1 className="text-[22px] font-semibold text-gg-obsidian">Your Bag <span className="text-[15px] font-normal text-gg-muted">({lines.reduce((s, l) => s + l.qty, 0)} items)</span></h1>
+          <h1 className="text-[24px] font-bold tracking-tight text-gg-obsidian">Cart <span className="text-[15px] font-normal text-gg-muted">({bagCount} {bagCount === 1 ? "item" : "items"})</span></h1>
           {groups.map((g) => (
-            <section key={g.seller.slug} className="mt-4 rounded-xl border border-gg-border">
+            <section key={g.seller.slug} className="mt-4 rounded-lg border border-gg-border">
               <p className="border-b border-gg-border px-4 py-2.5 text-[13px] font-semibold">Sold by <Link className="text-gg-obsidian" href={`/brand/${g.seller.slug}`}>{g.seller.name}</Link></p>
               <ul>
                 {g.items.map((l) => {
@@ -104,20 +112,21 @@ export function Bag() {
                   const slug = productById(l.productId)?.slug;
                   return (
                     <li key={`${l.productId}-${l.size}-${l.color}`} className="flex gap-3 border-b border-gg-border p-4 last:border-0">
-                      <Link href={`/product/${slug}`} className="h-28 w-[84px] shrink-0 overflow-hidden rounded-lg bg-gg-ivory">
-                        <img src={l.image} alt="" className="h-full w-full object-cover object-top" />
+                      <Link href={`/product/${slug}`} className="h-28 w-[84px] shrink-0 overflow-hidden rounded-lg bg-gg-surface">
+                        <img src={thumb(l.image)} alt="" className="h-full w-full object-cover object-top" />
                       </Link>
                       <div className="flex min-w-0 flex-1 flex-col">
                         <Link href={`/product/${slug}`} className="line-clamp-2 text-[14px]">{l.name}</Link>
-                        <p className="text-[12px] text-gg-muted">{l.color} · Size {l.size}</p>
+                        <p className="text-[12px] text-gg-muted">{l.color}{l.size === "One size" ? "" : ` · Size ${l.size}`}</p>
                         <p className="mt-1 text-[15px] font-bold text-gg-obsidian">{money(l.price * l.qty)}</p>
                         <div className="mt-auto flex items-center gap-2">
                           <div className="flex items-center rounded-lg border border-gg-border">
                             <button type="button" aria-label="Less" onClick={() => setQty(i, l.qty - 1)} disabled={l.qty <= 1} className="grid h-10 w-10 place-items-center disabled:opacity-30"><Minus className="h-4 w-4" /></button>
                             <span className="w-6 text-center text-[14px]" aria-label="Quantity">{l.qty}</span>
-                            <button type="button" aria-label="More" onClick={() => setQty(i, l.qty + 1)} disabled={l.qty >= 10} className="grid h-10 w-10 place-items-center disabled:opacity-30"><Plus className="h-4 w-4" /></button>
+                            <button type="button" aria-label="More" onClick={() => setQty(i, l.qty + 1)} disabled={l.qty >= maxQtyOf(l.productId)} className="grid h-10 w-10 place-items-center disabled:opacity-30"><Plus className="h-4 w-4" /></button>
                           </div>
-                          <button type="button" onClick={() => removeLine(i)} aria-label={`Remove ${l.name}`} className="ml-auto grid h-10 w-10 place-items-center text-gg-muted hover:text-red-600"><Trash2 className="h-4 w-4" /></button>
+                          <button type="button" onClick={() => { if (!isSaved(l.productId)) toggleSaved(l.productId); removeLine(i); }} className="ml-auto flex h-10 items-center gap-1.5 px-1 text-[13px] text-gg-muted hover:text-gg-ink"><Heart className="h-4 w-4" /> <span className="hidden sm:inline">Move to wishlist</span><span className="sm:hidden">Save</span></button>
+                          <button type="button" onClick={() => removeLine(i)} aria-label={`Remove ${l.name}`} className="grid h-10 w-10 place-items-center text-gg-muted hover:text-red-600"><Trash2 className="h-4 w-4" /></button>
                         </div>
                       </div>
                     </li>
@@ -126,21 +135,31 @@ export function Bag() {
               </ul>
               {(() => {
                 const r = del.rows.find((x) => x.g.seller.slug === g.seller.slug)!;
-                return <div className="border-t border-gg-border bg-gg-ivory/60 px-4 py-2.5"><DeliveryLine q={r.q} name={g.seller.name} city={del.city} freeFrom={r.freeFrom} subtotal={g.subtotal} /></div>;
+                return <div className="border-t border-gg-border bg-gg-surface/60 px-4 py-2.5"><DeliveryLine q={r.q} name={g.seller.name} city={del.city} freeFrom={null} subtotal={g.subtotal} />{r.q.available && r.freeFrom && (r.q.free || r.q.fee > 0) ? <div className="mt-2.5"><FreeDeliveryBar left={Math.max(0, r.freeFrom - g.subtotal)} total={r.freeFrom} /></div> : null}</div>;
               })()}
             </section>
           ))}
         </div>
         <aside className="mt-6 md:mt-12">
-          <div className="rounded-xl bg-gg-ivory p-4">
+          <div className="sticky top-[136px] rounded-lg bg-gg-surface p-4">
             <div className="mb-4"><CityPicker /></div>
             <Totals subtotal={subtotal} delivery={del.total} />
+            {saving > 0 && <p className="mt-3 rounded-md bg-[#E6F1E9] px-3 py-2 text-[13px] font-medium text-gg-green">You save {money(saving)} on this order</p>}
             {del.blocked.length > 0 ? (
               <p className="mt-3 text-[12px] text-red-700">Some shops do not deliver to {del.city}. Change the city or remove their items to continue.</p>
             ) : null}
             {del.blocked.length > 0 ? <Button disabled className="mt-4 w-full">Checkout</Button> : <Button href="/checkout" className="mt-4 w-full">Checkout</Button>}
           </div>
         </aside>
+      </div>
+      <section className="mt-10">
+        <h2 className="mb-3.5 px-4 text-[19px] font-bold tracking-tight md:text-[23px]">Add to your order</h2>
+        <div className="no-scrollbar flex items-stretch gap-3 overflow-x-auto px-4 pb-1">{more.map((p) => <ProductCard key={p.id} p={p} rail />)}</div>
+      </section>
+      <div className="h-16 md:hidden" />
+      <div className="fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-30 flex items-center gap-4 border-t border-gg-border bg-white p-3 md:hidden">
+        <p className="text-[12px] text-gg-muted">Total<b className="block whitespace-nowrap text-[17px] text-gg-ink">{money(subtotal + del.total)}</b></p>
+        {canPay ? <Button href="/checkout" className="flex-1">Checkout</Button> : <Button disabled className="flex-1">Checkout</Button>}
       </div>
     </Page>
   );
@@ -179,7 +198,7 @@ export function Checkout() {
   if (ready && lines.length === 0)
     return (
       <Page search={false}>
-        <EmptyState title="Your bag is empty" text="Add items to your bag before checking out." action="Explore" href="/explore" />
+        <EmptyState title="Your cart is empty" text="Add items to your cart before checking out." action="Start shopping" href="/explore" />
       </Page>
     );
 
@@ -221,8 +240,8 @@ export function Checkout() {
   };
 
   const Option = ({ on, onClick, title, sub }: { on: boolean; onClick: () => void; title: string; sub: string }) => (
-    <button type="button" onClick={onClick} aria-pressed={on} className={`flex w-full items-center gap-3 rounded-xl border p-4 text-left ${on ? "border-gg-obsidian bg-gg-stone" : "border-gg-border"}`}>
-      <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border-2 ${on ? "border-gg-obsidian" : "border-gg-gold"}`}>{on && <span className="h-2.5 w-2.5 rounded-full bg-gg-obsidian" />}</span>
+    <button type="button" onClick={onClick} aria-pressed={on} className={`flex w-full items-center gap-3 rounded-lg border p-4 text-left ${on ? "border-gg-obsidian bg-gg-stone" : "border-gg-border"}`}>
+      <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border-2 ${on ? "border-gg-obsidian" : "border-gg-muted"}`}>{on && <span className="h-2.5 w-2.5 rounded-full bg-gg-obsidian" />}</span>
       <span><span className="block text-[14px] font-semibold">{title}</span><span className="block text-[12px] text-gg-muted">{sub}</span></span>
     </button>
   );
@@ -231,10 +250,10 @@ export function Checkout() {
     <Page search={false}>
       <form onSubmit={submit} noValidate className="px-4 md:grid md:grid-cols-[1fr_360px] md:gap-8">
         <div className="space-y-7">
-          <h1 className="text-[22px] font-semibold text-gg-obsidian">Checkout</h1>
+          <h1 className="text-[24px] font-bold tracking-tight text-gg-obsidian">Checkout</h1>
           {!user && (
-            <p className="rounded-xl bg-gg-ivory px-4 py-3 text-[13px] text-gg-muted">
-              Checking out as a guest. <Link href="/account?next=/checkout" className="font-semibold text-gg-obsidian underline">Sign in</Link> to keep your orders in one place.
+            <p className="rounded-lg bg-gg-surface px-4 py-3 text-[13px] text-gg-muted">
+              Checking out as a guest. <Link href="/account?next=/checkout" className="font-semibold text-gg-obsidian underline">Log in</Link> to keep your orders in one place.
             </p>
           )}
           <section className="space-y-4">
@@ -249,7 +268,7 @@ export function Checkout() {
               <Field label="Area (optional)" autoComplete="address-line2" value={a.area} onChange={up("area")} />
               <div>
                 <span className="mb-1.5 block text-[13px] font-medium text-gg-ink">City</span>
-                <select value={city} onChange={(e) => { setCity(e.target.value); if (e.target.value === OTHER_CITY) setA({ ...a, city: "" }); if (errors.city) setErrors({ ...errors, city: "" }); }} aria-label="City" className={`h-12 w-full rounded-xl border bg-white px-3 text-[15px] outline-none focus:border-gg-obsidian ${errors.city ? "border-red-500" : "border-gg-border"}`}>
+                <select value={city} onChange={(e) => { setCity(e.target.value); if (e.target.value === OTHER_CITY) setA({ ...a, city: "" }); if (errors.city) setErrors({ ...errors, city: "" }); }} aria-label="City" className={`h-12 w-full rounded-lg border bg-white px-3 text-[15px] outline-none focus:border-gg-obsidian ${errors.city ? "border-red-500" : "border-gg-border"}`}>
                   {[...CITIES, OTHER_CITY].map((c) => <option key={c}>{c}</option>)}
                 </select>
                 {errors.city && !otherCity && <span className="mt-1 block text-[12px] text-red-600">{errors.city}</span>}
@@ -261,7 +280,7 @@ export function Checkout() {
             <h2 className="text-[16px] font-semibold">Delivery</h2>
             <p className="text-[13px] text-gg-muted">Each shop sets its own delivery charge for your city.</p>
             {del.rows.map((r) => (
-              <div key={r.g.seller.slug} className={`rounded-xl border p-4 ${r.q.available ? "border-gg-border" : "border-red-300 bg-red-50"}`}>
+              <div key={r.g.seller.slug} className={`rounded-lg border p-4 ${r.q.available ? "border-gg-border" : "border-red-300 bg-red-50"}`}>
                 <p className="text-[14px] font-semibold">{r.g.seller.name}</p>
                 <div className="mt-1"><DeliveryLine q={r.q} name={r.g.seller.name} city={city} freeFrom={r.freeFrom} subtotal={r.g.subtotal} /></div>
               </div>
@@ -274,19 +293,19 @@ export function Checkout() {
           </section>
           <label className="block">
             <span className="mb-1.5 block text-[13px] font-medium">Note for the seller (optional)</span>
-            <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} maxLength={500} className="w-full rounded-xl border border-gg-border p-3 text-[14px] outline-none focus:border-gg-obsidian" />
+            <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} maxLength={500} className="w-full rounded-lg border border-gg-border p-3 text-[14px] outline-none focus:border-gg-obsidian" />
           </label>
         </div>
 
         <aside className="mt-8 md:mt-12">
-          <div className="sticky top-4 rounded-xl bg-gg-ivory p-4">
+          <div className="sticky top-[136px] rounded-lg bg-gg-surface p-4">
             <h2 className="text-[16px] font-semibold">Order summary</h2>
             {groups.map((g) => (
               <div key={g.seller.slug} className="mt-3 border-b border-gg-border pb-3">
                 <p className="text-[12px] font-semibold text-gg-muted">{g.seller.name}</p>
                 {g.items.map((l) => (
                   <div key={`${l.productId}-${l.size}-${l.color}`} className="mt-2 flex gap-3">
-                    <img src={l.image} alt="" className="h-14 w-11 rounded-md object-cover object-top" />
+                    <img src={thumb(l.image)} alt="" className="h-14 w-11 rounded-md object-cover object-top" />
                     <div className="flex-1 text-[13px]">
                       <p className="line-clamp-1">{l.name}</p>
                       <p className="text-gg-muted">{l.size} · {l.color} · ×{l.qty}</p>
@@ -333,11 +352,11 @@ export function OrderPlaced({ id }: { id: string }) {
     <Page search={false}>
       <div className="mx-auto max-w-xl px-4 text-center">
         <div className="mx-auto mt-6 grid h-20 w-20 place-items-center rounded-full bg-gg-stone text-gg-obsidian"><Mail className="h-9 w-9" strokeWidth={1.5} /></div>
-        <h1 className="mt-4 font-serif text-[32px] text-gg-obsidian">Order placed</h1>
+        <h1 className="mt-4 text-[28px] font-bold tracking-tight text-gg-obsidian">Order placed</h1>
         <p className="mt-1 text-[14px] text-gg-muted">Order <span className="font-semibold text-gg-ink">{o.id}</span> · {money(o.total)} · {o.payment === "cod" ? "Cash on delivery" : "Card on delivery"}</p>
         <div className="mt-6 space-y-3 text-left">
           {groups.map((g) => (
-            <div key={g.seller.slug} className="rounded-xl border border-gg-border p-4">
+            <div key={g.seller.slug} className="rounded-lg border border-gg-border p-4">
               <p className="flex items-center gap-2 text-[14px] font-semibold"><Mail className="h-4 w-4 text-gg-obsidian" /> Sent to {g.seller.name} by email</p>
               <p className="mt-1 text-[13px] text-gg-muted">{g.items.map((l) => `${l.name} (${l.size}) ×${l.qty}`).join(", ")}</p>
               <p className="mt-1 text-[12px] text-gg-muted">

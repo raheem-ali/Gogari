@@ -18,7 +18,6 @@ import {
   type ApiProductLite,
 } from "@/lib/api-products";
 
-// @ts-expect-error Swiper's stylesheet is a side-effect import without module types.
 import "swiper/css";
 
 type BrandCard = {
