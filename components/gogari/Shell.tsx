@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronDown, Heart, Home, LayoutGrid, MapPin, Package, Percent, Search, ShoppingCart, Store, User, X } from "lucide-react";
+import { Check, ChevronDown, Heart, Home, LayoutGrid, MapPin, Package, Percent, Search, ShoppingCart, Store, Truck, User, X } from "lucide-react";
 import { categories, money, products, sellers, thumb } from "@/lib/gogari/data";
 import { CITIES, OTHER_CITY } from "@/lib/gogari/delivery";
 import { useShop } from "@/lib/gogari/shop";
@@ -183,12 +183,35 @@ function useLight() {
   return path === "/home-2" || (path !== "/" && look === "light");
 }
 
+const ANNOUNCEMENTS = ["Cash on delivery available across Pakistan", "Menswear from shops across Pakistan in one cart", "Easy 7-day returns on unworn items", "Free delivery on selected shops"];
+
+/** Lime announcement bar above the header. It scrolls away, so the sticky header offsets stay the same. */
+function AnnouncementBar() {
+  const [i, setI] = useState(0);
+  useEffect(() => { const t = setInterval(() => setI((n) => (n + 1) % ANNOUNCEMENTS.length), 4000); return () => clearInterval(t); }, []);
+  return (
+    <div className="bg-gg-lime text-[12px] text-gg-obsidian">
+      <div className={`${WRAP} flex items-center justify-center py-1.5 lg:justify-between`}>
+        <span className="hidden w-[220px] lg:block" aria-hidden />
+        <span aria-live="polite" className="flex items-center gap-2 font-semibold"><Truck className="h-3.5 w-3.5" />{ANNOUNCEMENTS[i]}</span>
+        <span className="hidden w-[220px] items-center justify-end gap-5 font-medium lg:flex">
+          <Link href="/account#orders" className="hover:underline">Track order</Link>
+          <Link href="/contact-us" className="hover:underline">Help</Link>
+          <Link href="/become-a-seller" className="hover:underline">Sell on Gogari</Link>
+        </span>
+      </div>
+    </div>
+  );
+}
+
 export function Header({ query = "" }: { query?: string }) {
   const { bagCount, saved, user } = useShop();
   const light = useLight();
   const path = usePathname();
   const link = `flex min-h-10 items-center gap-2 whitespace-nowrap text-[14px] font-medium ${light ? "text-gg-ink hover:text-gg-muted" : "text-white hover:text-gg-stone"}`;
   return (
+    <>
+    <AnnouncementBar />
     <header className="sticky top-0 z-40">
       <div className={light ? "bg-white" : "bg-gg-obsidian"}>
         <div className={`${WRAP} py-2.5`}>
@@ -209,6 +232,7 @@ export function Header({ query = "" }: { query?: string }) {
       </div>
       <CategoryStrip light={light} phone={path === "/home-2"} />
     </header>
+    </>
   );
 }
 

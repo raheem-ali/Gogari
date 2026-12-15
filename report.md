@@ -112,3 +112,9 @@ Source files: `Downloads/Gogari_Branding.png` and `Downloads/Gogari_Logo.png`.
 - Logo: the header shows only the "gogari" wordmark (black on the white header, white on the black header). The old G monogram is no longer used in the header.
 - Regenerated `public/gogari/logo-wordmark.png`, `logo-wordmark-white.png`, `logo-full.png`, `logo-mark.png`, `icon.png`, plus `app/icon.png` and `app/apple-icon.png` (black "g" on a lime tile).
 - Browser theme color is `#111111`.
+
+## 15 December 2026: announcement bar
+
+- Lime announcement bar above the header on every page (`AnnouncementBar` in `components/gogari/Shell.tsx`). It rotates four messages every 4 seconds: cash on delivery, menswear from shops across Pakistan, 7-day returns, free delivery on selected shops.
+- On large screens it also shows Track order, Help and Sell on Gogari links on the right.
+- The bar scrolls away; the header below stays sticky as before.
