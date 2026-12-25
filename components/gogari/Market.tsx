@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Check, ChevronRight, Mail, MapPin, PackagePlus } from "lucide-react";
-import { categories, products, thumb } from "@/lib/gogari/data";
+import { categories, inCategory, products, thumb } from "@/lib/gogari/data";
 import { CITIES, OTHER_CITY } from "@/lib/gogari/delivery";
 import { Page } from "./Shell";
 import { Button, Field, ProductCard } from "./ui";
@@ -14,8 +14,8 @@ import { Button, Field, ProductCard } from "./ui";
 export function Categories() {
   const [slug, setSlug] = useState(categories[0].slug);
   const cat = categories.find((c) => c.slug === slug)!;
-  const photo = (sub: string) => products.find((p) => p.category === cat.slug && p.sub === sub)?.images[0] ?? cat.image;
-  const popular = products.filter((p) => p.category === cat.slug && p.stock > 0).sort((a, b) => b.sold - a.sold).slice(0, 5);
+  const photo = (sub: string) => products.find((p) => inCategory(p, cat.slug, sub))?.images[0] ?? cat.image;
+  const popular = products.filter((p) => inCategory(p, cat.slug) && p.stock > 0).sort((a, b) => b.sold - a.sold).slice(0, 5);
   return (
     <Page flush>
       <div className="flex md:px-4 md:pt-6">

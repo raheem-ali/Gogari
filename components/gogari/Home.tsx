@@ -198,8 +198,8 @@ export function SellStrip() {
 
 export default function Home() {
   const pick = trending.map((id) => productById(id)).filter((p): p is Product => !!p);
-  const fresh = products.filter((p) => p.newArrival && !pick.includes(p) && p.category !== "traditional").sort((a, b) => b.createdAt - a.createdAt).slice(0, 12);
-  const trad = products.filter((p) => p.category === "traditional").sort((a, b) => b.sold - a.sold);
+  const fresh = products.filter((p) => p.newArrival && !pick.includes(p) && p.category !== "eastern-wear").sort((a, b) => b.createdAt - a.createdAt).slice(0, 12);
+  const trad = products.filter((p) => p.category === "eastern-wear").sort((a, b) => b.sold - a.sold);
   const shown = new Set([...pick, ...fresh, ...trad].map((p) => p.id));
   const rest = products.filter((p) => !shown.has(p.id) && p.stock > 0);
   return (
@@ -211,7 +211,7 @@ export default function Home() {
       <Rail title="Best picks for you" href="/explore?sort=sold" list={pick} />
       <Rail title="New this week" href="/explore?service=new" list={fresh} />
       <Looks />
-      <Rail title="Kurtas and kameez shalwar" href="/explore?category=traditional" list={trad} />
+      <Rail title="Kurtas and kameez shalwar" href="/explore?category=eastern-wear" list={trad} />
       <Shops />
       <section className="mt-10">
         <SectionHeader title="Just for you" href="/explore" />

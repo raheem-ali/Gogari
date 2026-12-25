@@ -118,3 +118,17 @@ Source files: `Downloads/Gogari_Branding.png` and `Downloads/Gogari_Logo.png`.
 - Lime announcement bar above the header on every page (`AnnouncementBar` in `components/gogari/Shell.tsx`). It rotates four messages every 4 seconds: cash on delivery, menswear from shops across Pakistan, 7-day returns, free delivery on selected shops.
 - On large screens it also shows Track order, Help and Sell on Gogari links on the right.
 - The bar scrolls away; the header below stays sticky as before.
+
+## 25 December 2026: categories from the client sheet
+
+The client's "Ecom Categories" sheet (Gogari.pk tab) is now the category tree.
+
+- 12 main categories with their sub-categories: T-Shirts, Shirts, Bottomwear, Eastern Wear, Formal Wear, Winter Wear, Activewear, Plus Size, Sleepwear, Footwear, Accessories, Innerwear.
+- A product can be listed in more than one place. For example, the hoodie is in Winter Wear > Hoodies and in Activewear > Gym Wear.
+- Sheet rule: a category shows only when it has at least 3 products. Sleepwear and Innerwear are hidden for now because there are no products in them yet. Empty sub-categories are hidden too.
+- Main menu in the sheet's order: Clothing, Eastern Wear, Plus Size, Activewear, Footwear, Accessories, Brands, Sale. "Clothing" opens one page with T-Shirts, Shirts, Bottomwear, Formal Wear, Winter Wear (and Sleepwear and Innerwear when they have products). Brands goes to the shops list. Sale shows products with a discount.
+- Filters in the sheet's order: Brand, Size (XS to 6XL), Price, Colour, Fabric, Fit, Occasion, Season. Service, Shipped from and Rating stay below them.
+- Season (Summer, Winter, All season) is worked out from the category and fabric for now. The seller will set it when the backend is ready.
+- Product page shows Category · Sub-category and Season.
+- Sherwani has no place in the sheet, so it is under Formal Wear > Suits for now. Boots and loafers are under Footwear > Formal Shoes.
+- The sample products are the same as before; only where they are listed has changed.

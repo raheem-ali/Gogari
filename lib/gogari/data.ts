@@ -41,6 +41,9 @@ export type Product = {
   category: string;
   /** Sub-category slug (see categories[].subs). */
   sub: string;
+  /** Every [category, sub] the product is listed in. The first is the main one. */
+  listings: [string, string][];
+  season: string;
   /** Main material, used by the Material filter. */
   material: string;
   fit?: string;
@@ -62,20 +65,39 @@ export type Product = {
   createdAt: number;
 };
 
-export const categories: Category[] = [
-  { slug: "shirts", name: "Shirts", image: img("cat-shirts.jpg"), subs: [{ slug: "formal-shirts", name: "Formal Shirts" }, { slug: "casual-shirts", name: "Casual Shirts" }, { slug: "linen-shirts", name: "Linen Shirts" }] },
-  { slug: "t-shirts", name: "T-Shirts & Polos", image: img("cat-tees.jpg"), subs: [{ slug: "t-shirts", name: "T-Shirts" }, { slug: "polos", name: "Polos" }, { slug: "henleys", name: "Henleys" }] },
-  { slug: "trousers", name: "Trousers", image: img("cat-trousers.jpg"), subs: [{ slug: "chinos", name: "Chinos" }, { slug: "cargo-pants", name: "Cargo Pants" }] },
-  { slug: "jeans", name: "Jeans", image: img("cat-jeans.jpg"), subs: [{ slug: "slim-jeans", name: "Slim Jeans" }, { slug: "black-jeans", name: "Black Jeans" }] },
-  { slug: "outerwear", name: "Jackets", image: img("cat-outerwear.jpg"), subs: [{ slug: "leather-jackets", name: "Leather Jackets" }, { slug: "denim-jackets", name: "Denim Jackets" }, { slug: "puffer-jackets", name: "Puffer Jackets" }] },
-  { slug: "knitwear", name: "Sweaters & Hoodies", image: img("p-knit-cream.jpg"), subs: [{ slug: "sweaters", name: "Sweaters" }, { slug: "sweatshirts", name: "Sweatshirts" }, { slug: "hoodies", name: "Hoodies" }] },
-  { slug: "traditional", name: "Traditional Wear", image: img("cat-traditional.jpg"), subs: [{ slug: "kurta", name: "Kurta" }, { slug: "kameez-shalwar", name: "Kameez Shalwar" }, { slug: "waistcoats", name: "Waistcoats" }, { slug: "sherwani", name: "Sherwani" }] },
-  { slug: "suits", name: "Suits & Blazers", image: img("p-suit-black.jpg"), subs: [{ slug: "suits", name: "Suits" }, { slug: "blazers", name: "Blazers" }] },
-  { slug: "footwear", name: "Footwear", image: img("cat-footwear.jpg"), subs: [{ slug: "formal-shoes", name: "Formal Shoes" }, { slug: "loafers", name: "Loafers" }, { slug: "boots", name: "Boots" }, { slug: "sneakers", name: "Sneakers" }, { slug: "sandals", name: "Sandals" }] },
-  { slug: "activewear", name: "Activewear", image: img("p-tank-2.jpg"), subs: [{ slug: "tank-tops", name: "Tank Tops" }, { slug: "gym-tees", name: "Gym Tees" }] },
-  { slug: "accessories", name: "Accessories", image: img("cat-accessories.jpg"), subs: [{ slug: "belts", name: "Belts" }, { slug: "wallets", name: "Wallets" }, { slug: "sunglasses", name: "Sunglasses" }] },
-  { slug: "watches", name: "Watches", image: img("p-watch-black.jpg"), subs: [{ slug: "casual-watches", name: "Casual Watches" }, { slug: "dress-watches", name: "Dress Watches" }] },
+/** Category tree from the client sheet (Ecom Categories, Gogari.pk tab). */
+const allCategories: Category[] = [
+  { slug: "t-shirts", name: "T-Shirts", image: img("cat-tees.jpg"), subs: [{ slug: "plain-tees", name: "Plain" }, { slug: "printed-tees", name: "Printed" }, { slug: "oversized-tees", name: "Oversized" }, { slug: "polos", name: "Polo" }] },
+  { slug: "shirts", name: "Shirts", image: img("cat-shirts.jpg"), subs: [{ slug: "casual-shirts", name: "Casual" }, { slug: "formal-shirts", name: "Formal" }, { slug: "linen-shirts", name: "Linen" }, { slug: "denim-shirts", name: "Denim" }] },
+  { slug: "bottomwear", name: "Bottomwear", image: img("cat-trousers.jpg"), subs: [{ slug: "jeans", name: "Jeans" }, { slug: "trousers", name: "Trousers" }, { slug: "chinos", name: "Chinos" }, { slug: "cargo-pants", name: "Cargo Pants" }, { slug: "shorts", name: "Shorts" }] },
+  { slug: "eastern-wear", name: "Eastern Wear", image: img("cat-traditional.jpg"), subs: [{ slug: "shalwar-kameez", name: "Shalwar Kameez" }, { slug: "kurtas", name: "Kurtas" }, { slug: "waistcoats", name: "Waistcoats" }] },
+  { slug: "formal-wear", name: "Formal Wear", image: img("p-suit-black.jpg"), subs: [{ slug: "suits", name: "Suits" }, { slug: "blazers", name: "Blazers" }, { slug: "dress-shirts", name: "Dress Shirts" }] },
+  { slug: "winter-wear", name: "Winter Wear", image: img("cat-outerwear.jpg"), subs: [{ slug: "hoodies", name: "Hoodies" }, { slug: "sweatshirts", name: "Sweatshirts" }, { slug: "jackets", name: "Jackets" }, { slug: "sweaters", name: "Sweaters" }] },
+  { slug: "activewear", name: "Activewear", image: img("p-gymtee.jpg"), subs: [{ slug: "gym-wear", name: "Gym Wear" }, { slug: "tracksuits", name: "Tracksuits" }, { slug: "sports-tees", name: "Sports T-Shirts" }] },
+  { slug: "plus-size", name: "Plus Size", image: img("p-kurta-navy.jpg"), subs: [{ slug: "plus-tees", name: "T-Shirts" }, { slug: "plus-shirts", name: "Shirts" }, { slug: "plus-trousers", name: "Trousers" }, { slug: "plus-eastern", name: "Eastern Wear" }] },
+  { slug: "sleepwear", name: "Sleepwear", image: img("p-tee.jpg"), subs: [{ slug: "pajamas", name: "Pajamas" }, { slug: "nightwear", name: "Nightwear" }, { slug: "lounge-wear", name: "Lounge Wear" }] },
+  { slug: "footwear", name: "Footwear", image: img("cat-footwear.jpg"), subs: [{ slug: "sneakers", name: "Sneakers" }, { slug: "sandals", name: "Sandals" }, { slug: "formal-shoes", name: "Formal Shoes" }, { slug: "peshawari-chappal", name: "Peshawari Chappal" }] },
+  { slug: "accessories", name: "Accessories", image: img("cat-accessories.jpg"), subs: [{ slug: "watches", name: "Watches" }, { slug: "wallets", name: "Wallets" }, { slug: "belts", name: "Belts" }, { slug: "caps", name: "Caps" }, { slug: "sunglasses", name: "Sunglasses" }] },
+  { slug: "innerwear", name: "Innerwear", image: img("p-tank-2.jpg"), subs: [{ slug: "underwear", name: "Underwear" }, { slug: "vests", name: "Vests" }, { slug: "socks", name: "Socks" }] },
 ];
+
+/** Sheet rule: a category shows only when it has enough products. */
+export const MIN_CATEGORY_PRODUCTS = 3;
+
+/** Main menu from the sheet, in order. "Clothing" groups several categories. Brands and Sale are dynamic views. */
+export const mainNav: { label: string; href: string; cats: string[] }[] = [
+  { label: "Clothing", href: "/explore?group=clothing", cats: ["t-shirts", "shirts", "bottomwear", "formal-wear", "winter-wear", "sleepwear", "innerwear"] },
+  { label: "Eastern Wear", href: "/explore?category=eastern-wear", cats: ["eastern-wear"] },
+  { label: "Plus Size", href: "/explore?category=plus-size", cats: ["plus-size"] },
+  { label: "Activewear", href: "/explore?category=activewear", cats: ["activewear"] },
+  { label: "Footwear", href: "/explore?category=footwear", cats: ["footwear"] },
+  { label: "Accessories", href: "/explore?category=accessories", cats: ["accessories"] },
+  { label: "Brands", href: "/brand", cats: [] },
+  { label: "Sale", href: "/explore?service=sale", cats: [] },
+];
+export const groupBySlug = (slug: string) => mainNav.find((n) => n.href === `/explore?group=${slug}`);
+
+export const SEASONS = ["Summer", "Winter", "All season"];
 
 export const occasions: Occasion[] = [
   { slug: "everyday", name: "Everyday", icon: "calendar" },
@@ -111,7 +133,7 @@ const F = ["40", "41", "42", "43", "44", "45"];
 const day = 86_400_000;
 const T = Date.UTC(2026, 11, 10);
 
-export const products: Product[] = [
+const rawProducts: Omit<Product, "listings" | "season">[] = [
   { id: "m1", slug: "white-oxford-shirt", name: "White Oxford Shirt", price: 4200, images: [img("p-oxford.jpg"), img("cat-shirts.jpg")], category: "shirts", sub: "formal-shirts", material: "Cotton", fit: "Regular", rating: 4.6, reviews: 128, sold: 640, occasions: ["office", "everyday"], collection: "office-essentials", seller: "darzi-and-co", sizes: S, colors: [{ name: "White", hex: "#F4F2EC" }, { name: "Sky", hex: "#BCD0E3" }], stock: 14, fabric: "100% cotton oxford", description: "A crisp oxford shirt with a button-down collar and a regular fit. Wears well tucked or untucked.", newArrival: true, createdAt: T },
   { id: "m2", slug: "essential-crew-tee", name: "Essential Crew Tee", price: 1800, compareAt: 2400, images: [img("p-tee.jpg"), img("cat-tees.jpg")], category: "t-shirts", sub: "t-shirts", material: "Cotton", fit: "Regular", rating: 4.4, reviews: 311, sold: 1850, occasions: ["everyday", "weekend"], seller: "atlas-denim", sizes: S, colors: [{ name: "White", hex: "#F5F5F2" }, { name: "Black", hex: "#1B1B1B" }], stock: 40, fabric: "Combed cotton jersey", description: "A heavyweight crew neck tee that keeps its shape after washing.", newArrival: true, createdAt: T - day },
   { id: "m3", slug: "pleated-chino-trousers", name: "Pleated Chino Trousers", price: 4800, images: [img("p-chino.jpg"), img("cat-trousers.jpg")], category: "trousers", sub: "chinos", material: "Cotton", fit: "Relaxed", rating: 4.3, reviews: 74, sold: 290, occasions: ["office", "weekend"], collection: "office-essentials", seller: "darzi-and-co", sizes: W, colors: [{ name: "Stone", hex: "#C7B49A" }], stock: 9, fabric: "Cotton twill", description: "Single-pleat chinos with a relaxed leg and a clean hem.", newArrival: true, createdAt: T - 2 * day },
@@ -173,6 +195,41 @@ export const products: Product[] = [
   { id: "m60", slug: "tan-card-holder", name: "Tan Card Holder", price: 1500, images: [img("p-cardholder.jpg")], category: "accessories", sub: "wallets", material: "Leather", rating: 4.3, reviews: 121, sold: 590, occasions: ["gifting"], seller: "meridian-time", sizes: ["One size"], colors: [{ name: "Tan", hex: "#B5793F" }], stock: 44, fabric: "Leather", description: "Slim holder for six cards and folded notes.", createdAt: T - 56 * day },
 ];
 
+/** Where each sample product sits in the sheet's tree, plus extra listings (`also`). */
+const PLACE: Record<string, [string, string, ...[string, string][]]> = {
+  m1: ["shirts", "formal-shirts"], m2: ["t-shirts", "plain-tees", ["plus-size", "plus-tees"]], m3: ["bottomwear", "chinos"], m4: ["bottomwear", "jeans"],
+  m5: ["winter-wear", "jackets"], m6: ["eastern-wear", "shalwar-kameez"], m7: ["eastern-wear", "shalwar-kameez"], m8: ["eastern-wear", "kurtas"],
+  m9: ["winter-wear", "jackets"], m10: ["shirts", "casual-shirts"], m11: ["winter-wear", "jackets"], m12: ["shirts", "linen-shirts"],
+  m13: ["footwear", "formal-shoes"], m14: ["footwear", "formal-shoes"], m15: ["shirts", "formal-shirts", ["formal-wear", "dress-shirts"]], m16: ["footwear", "formal-shoes"],
+  m17: ["accessories", "belts"], m18: ["t-shirts", "polos"], m19: ["t-shirts", "polos", ["t-shirts", "oversized-tees"]], m20: ["t-shirts", "plain-tees"],
+  m21: ["t-shirts", "oversized-tees"], m22: ["formal-wear", "dress-shirts", ["shirts", "formal-shirts"]], m23: ["shirts", "casual-shirts", ["plus-size", "plus-shirts"]], m24: ["shirts", "casual-shirts"],
+  m25: ["shirts", "linen-shirts"], m26: ["bottomwear", "trousers", ["plus-size", "plus-trousers"]], m27: ["bottomwear", "cargo-pants", ["activewear", "tracksuits"]], m28: ["bottomwear", "cargo-pants"],
+  m29: ["bottomwear", "jeans"], m30: ["winter-wear", "sweaters"], m31: ["winter-wear", "sweaters"], m32: ["winter-wear", "sweaters"], m33: ["winter-wear", "sweaters"],
+  m34: ["winter-wear", "sweatshirts"], m35: ["winter-wear", "sweatshirts"], m36: ["winter-wear", "hoodies", ["activewear", "gym-wear"]], m37: ["winter-wear", "jackets"],
+  m38: ["eastern-wear", "kurtas", ["plus-size", "plus-eastern"]], m39: ["eastern-wear", "kurtas"], m40: ["eastern-wear", "shalwar-kameez"], m41: ["eastern-wear", "kurtas"],
+  m42: ["eastern-wear", "waistcoats"], m43: ["eastern-wear", "waistcoats"], m44: ["formal-wear", "suits"], m45: ["formal-wear", "suits"], m46: ["formal-wear", "suits"],
+  m47: ["formal-wear", "suits"], m48: ["formal-wear", "blazers"], m49: ["footwear", "formal-shoes"], m50: ["footwear", "formal-shoes"], m51: ["footwear", "sneakers"],
+  m52: ["footwear", "sandals"], m54: ["activewear", "gym-wear"], m55: ["activewear", "sports-tees"], m56: ["accessories", "watches"], m57: ["accessories", "watches"],
+  m58: ["accessories", "sunglasses"], m59: ["accessories", "wallets"], m60: ["accessories", "wallets"],
+};
+/** Plus-size listings carry the bigger sizes (sheet: XS to 6XL). */
+const PLUS_SIZES: Record<string, string[]> = { m2: ["S", "M", "L", "XL", "XXL", "3XL", "4XL"], m23: ["M", "L", "XL", "XXL", "3XL", "4XL", "5XL"], m38: ["L", "XL", "XXL", "3XL", "4XL", "5XL", "6XL"] };
+const SUMMER = new Set(["linen-shirts", "shorts", "sandals", "polos", "sunglasses", "caps"]);
+const seasonOf = (cat: string, sub: string, material: string) => (cat === "winter-wear" || ["Wool Blend", "Fleece"].includes(material) ? "Winter" : SUMMER.has(sub) || material === "Linen" ? "Summer" : "All season");
+
+export const products: Product[] = rawProducts.map((p) => {
+  const [category, sub, ...also] = PLACE[p.id] ?? [p.category, p.sub];
+  return { ...p, category, sub, listings: [[category, sub], ...also], sizes: PLUS_SIZES[p.id] ?? p.sizes, season: seasonOf(category, sub, p.material) };
+});
+
+/** Is the product listed in this category (and sub, if given)? */
+export const inCategory = (p: Product, cat: string, sub?: string) => p.listings.some(([c, s]) => c === cat && (!sub || s === sub));
+/** Categories with enough products, and only their non-empty subs. */
+export const categories: Category[] = allCategories
+  .filter((c) => products.filter((p) => inCategory(p, c.slug)).length >= MIN_CATEGORY_PRODUCTS)
+  .map((c) => ({ ...c, subs: c.subs.filter((x) => products.some((p) => inCategory(p, c.slug, x.slug))) }));
+
+
 /** Trending: picked by the team for now; later from sales data. */
 export const trending = ["m36", "m2", "m50", "m4", "m38", "m59", "m27", "m7", "m18", "m21"];
 
@@ -184,14 +241,14 @@ export const looks = [
 
 /** Home banners: three tall ones, then two wide ones on the right. */
 export const heroBanners = [
-  { title: "Winter layers", copy: "Jackets, knits and hoodies", cta: "Shop jackets", image: img("hero-3.jpg"), href: "/explore?category=outerwear", bg: "#2B2A28" },
-  { title: "Dressed for Eid", copy: "Kurtas and kameez shalwar", cta: "Shop traditional", image: img("hero-2.jpg"), href: "/explore?category=traditional", bg: "#343A32" },
+  { title: "Winter layers", copy: "Jackets, knits and hoodies", cta: "Shop jackets", image: img("hero-3.jpg"), href: "/explore?category=winter-wear", bg: "#2B2A28" },
+  { title: "Dressed for Eid", copy: "Kurtas and kameez shalwar", cta: "Shop eastern wear", image: img("hero-2.jpg"), href: "/explore?category=eastern-wear", bg: "#343A32" },
   { title: "Sharp, not stiff", copy: "Shirts, suits and derbies", cta: "Shop office", image: img("hero-1.jpg"), href: "/explore?occasion=office", bg: "#4A3F31" },
 ];
 /** Sliding banner on Home 2. `focus` = the part of the photo to keep in view, `bg` blends into the photo. */
 export const homeSlides = [
-  { title: "Winter layers", copy: "Jackets, knits and hoodies from shops across Pakistan", cta: "Shop jackets", image: img("hero-3.jpg"), href: "/explore?category=outerwear", bg: "#4B4C47", focus: "50% 14%" },
-  { title: "Dressed for Eid", copy: "Kurtas and kameez shalwar, stitched and ready", cta: "Shop traditional", image: img("hero-2.jpg"), href: "/explore?category=traditional", bg: "#2C3547", focus: "50% 48%" },
+  { title: "Winter layers", copy: "Jackets, knits and hoodies from shops across Pakistan", cta: "Shop jackets", image: img("hero-3.jpg"), href: "/explore?category=winter-wear", bg: "#4B4C47", focus: "50% 14%" },
+  { title: "Dressed for Eid", copy: "Kurtas and kameez shalwar, stitched and ready", cta: "Shop eastern wear", image: img("hero-2.jpg"), href: "/explore?category=eastern-wear", bg: "#2C3547", focus: "50% 48%" },
   { title: "Sharp, not stiff", copy: "Shirts, suits and derbies for the working week", cta: "Shop office", image: img("hero-1.jpg"), href: "/explore?occasion=office", bg: "#151417", focus: "50% 26%" },
   { title: "Shoes from Sialkot", copy: "Oxfords, loafers and boots in real leather", cta: "Shop shoes", image: img("p-oxford-tan.jpg"), href: "/explore?category=footwear", bg: "#3A3322", focus: "50% 55%" },
   { title: "Wedding season", copy: "Sherwanis and suits for the big days", cta: "Shop wedding", image: img("p-sherwani.jpg"), href: "/explore?occasion=wedding", bg: "#000000", focus: "50% 12%" },
@@ -211,9 +268,9 @@ export const promoTiles = [
 
 export const productBySlug = (slug: string) => products.find((p) => p.slug === slug);
 export const sellerBySlug = (slug: string) => sellers.find((s) => s.slug === slug);
-export const categoryBySlug = (slug: string) => categories.find((c) => c.slug === slug);
+export const categoryBySlug = (slug: string) => allCategories.find((c) => c.slug === slug);
 
-export const subName = (slug: string) => categories.flatMap((c) => c.subs).find((x) => x.slug === slug)?.name;
+export const subName = (slug: string) => allCategories.flatMap((c) => c.subs).find((x) => x.slug === slug)?.name;
 export const discount = (p: Product) => (p.compareAt ? Math.round((1 - p.price / p.compareAt) * 100) : 0);
 
 /** City -> province, for the "Shipped from" filter. */

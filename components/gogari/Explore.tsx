@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight, LayoutGrid, List, Play, SlidersHorizontal, Star, X } from "lucide-react";
-import { categories, collections, discount, occasions, products, provinceOf, sellerBySlug, sellers, subName, thumb, type Product } from "@/lib/gogari/data";
+import { categories, collections, discount, groupBySlug, inCategory, occasions, products, provinceOf, SEASONS, sellerBySlug, sellers, subName, thumb, type Product } from "@/lib/gogari/data";
 import { quote } from "@/lib/gogari/delivery";
 import { useShop } from "@/lib/gogari/shop";
 import { Page } from "./Shell";
@@ -34,9 +34,9 @@ const SERVICES = [
   { v: "stock", l: "In stock" },
 ];
 /** Filters that accept several values. */
-const MULTI = ["brand", "size", "service", "from", "color", "material", "fit", "occasion", "collection"] as const;
+const MULTI = ["brand", "size", "service", "from", "color", "material", "fit", "occasion", "season", "collection"] as const;
 type Multi = (typeof MULTI)[number];
-const SIZE_ORDER = ["S", "M", "L", "XL", "XXL"];
+const SIZE_ORDER = ["XS", "S", "M", "L", "XL", "XXL", "3XL", "4XL", "5XL", "6XL"];
 const sizeRank = (s: string) => (SIZE_ORDER.includes(s) ? SIZE_ORDER.indexOf(s) : 100 + (Number(s) || 999));
 const uniq = (a: string[]) => [...new Set(a)];
 const PROVINCES = ["Sindh", "Punjab", "Khyber Pakhtunkhwa", "Islamabad", "Balochistan"];
@@ -71,6 +71,7 @@ export default function Explore() {
     return {
       q: g("q").trim().toLowerCase(),
       category: g("category"),
+      group: g("group"),
       sub: g("sub"),
       multi: Object.fromEntries(MULTI.map((k) => [k, g(k).split(",").filter(Boolean)])) as Record<Multi, string[]>,
       min: num("min"),
@@ -107,21 +108,23 @@ export default function Explore() {
     material: (p) => [p.material],
     fit: (p) => (p.fit ? [p.fit] : []),
     occasion: (p) => p.occasions,
+    season: (p) => [p.season],
     collection: (p) => (p.collection ? [p.collection] : []),
   };
 
+  const group = groupBySlug(f.group);
   /** Products for the search and category only: filter options come from these. */
   const base = useMemo(() => {
     const words = f.q.split(/\s+/).filter(Boolean);
     return products.filter((p) => {
-      if (f.category && p.category !== f.category) return false;
-      if (f.sub && p.sub !== f.sub) return false;
+      if (group && !group.cats.some((c) => inCategory(p, c))) return false;
+      if (f.category && !inCategory(p, f.category, f.sub || undefined)) return false;
       if (!words.length) return true;
       const c = categories.find((x) => x.slug === p.category)?.name ?? "";
       const text = `${p.name} ${c} ${subName(p.sub) ?? ""} ${p.fabric} ${p.material} ${p.colors.map((x) => x.name).join(" ")} ${sellerBySlug(p.seller)?.name ?? ""} ${p.description}`.toLowerCase();
       return words.every((w) => text.includes(w));
     });
-  }, [f.q, f.category, f.sub]);
+  }, [f.q, f.category, f.sub, f.group]);
 
   /** Does a product pass the filters? `skip` leaves one group out, for the counts beside that group. */
   const passes = (p: Product, skip?: Multi) => {
@@ -165,6 +168,7 @@ export default function Explore() {
     material: plain(has("material").sort()),
     fit: plain(has("fit").sort()),
     occasion: occasions.filter((o) => has("occasion").includes(o.slug)).map((o) => ({ v: o.slug, l: o.name })),
+    season: plain(SEASONS.filter((v) => has("season").includes(v))),
     collection: collections.filter((o) => has("collection").includes(o.slug)).map((o) => ({ v: o.slug, l: o.name })),
   };
   for (const k of MULTI) {
@@ -186,14 +190,15 @@ export default function Explore() {
 
   const cat = categories.find((c) => c.slug === f.category);
   const single = (["collection", "occasion", "service", "brand"] as Multi[]).find((k) => f.multi[k].length === 1);
-  const title = query || (f.sub ? subName(f.sub) : cat?.name) || (single ? labelOf(single, f.multi[single][0]) : "All products");
+  const sale = f.multi.service.length === 1 && f.multi.service[0] === "sale" && !cat && !group;
+  const title = query || (f.sub ? subName(f.sub) : cat?.name) || group?.label || (sale ? "Sale" : single ? labelOf(single, f.multi[single][0]) : "All products");
 
   const filters = (
     <div className="divide-y divide-gg-border text-[14px]">
       <Block title="Category" first>
         {cat ? (
           <>
-            <button type="button" onClick={() => push({ category: "", sub: "" })} className="flex min-h-8 items-center gap-1 text-gg-muted hover:text-gg-ink"><ChevronLeft className="h-4 w-4" /> All categories</button>
+            <button type="button" onClick={() => push({ category: "", sub: "", group: "" })} className="flex min-h-8 items-center gap-1 text-gg-muted hover:text-gg-ink"><ChevronLeft className="h-4 w-4" /> All categories</button>
             <button type="button" onClick={() => push({ sub: "" })} className={`block min-h-8 text-left ${f.sub ? "text-gg-muted hover:text-gg-ink" : "font-semibold"}`}>{cat.name}</button>
             {cat.subs.map((s) => (
               <button key={s.slug} type="button" aria-pressed={f.sub === s.slug} onClick={() => push({ sub: s.slug })} className={`block min-h-8 pl-4 text-left ${f.sub === s.slug ? "font-semibold" : "text-gg-muted hover:text-gg-ink"}`}>{s.name}</button>
@@ -202,17 +207,22 @@ export default function Explore() {
         ) : (
           <More
             show={8}
-            items={categories.filter((c) => base.some((p) => p.category === c.slug)).map((c) => (
-              <button key={c.slug} type="button" onClick={() => push({ category: c.slug, sub: "" })} className="block min-h-8 text-left text-gg-muted hover:text-gg-ink">{c.name}</button>
+            items={categories.filter((c) => base.some((p) => inCategory(p, c.slug))).map((c) => (
+              <button key={c.slug} type="button" onClick={() => push({ category: c.slug, sub: "", group: "" })} className="block min-h-8 text-left text-gg-muted hover:text-gg-ink">{c.name}</button>
             ))}
           />
         )}
       </Block>
       <Checks title="Brand" k="brand" o={options.brand} on={f.multi.brand} toggle={toggle} />
       <SizeBlock o={options.size} on={f.multi.size} toggle={toggle} />
+      <PriceBlock min={f.min} max={f.max} apply={(min, max) => push({ min, max })} />
+      <Checks title="Colour" k="color" o={options.color} on={f.multi.color} toggle={toggle} />
+      <Checks title="Fabric" k="material" o={options.material} on={f.multi.material} toggle={toggle} />
+      <Checks title="Fit" k="fit" o={options.fit} on={f.multi.fit} toggle={toggle} />
+      <Checks title="Occasion" k="occasion" o={options.occasion} on={f.multi.occasion} toggle={toggle} />
+      <Checks title="Season" k="season" o={options.season} on={f.multi.season} toggle={toggle} />
       <Checks title="Service and promotion" k="service" o={options.service} on={f.multi.service} toggle={toggle} />
       <Checks title="Shipped from" k="from" o={options.from} on={f.multi.from} toggle={toggle} />
-      <PriceBlock min={f.min} max={f.max} apply={(min, max) => push({ min, max })} />
       <Block title="Rating">
         {[4, 3, 2, 1].map((r) => (
           <button key={r} type="button" aria-pressed={f.rating === r} aria-label={`${r} stars and up`} onClick={() => push({ rating: f.rating === r ? "" : String(r) })} className={`flex min-h-8 items-center gap-1 ${f.rating === r ? "font-semibold" : "text-gg-muted hover:text-gg-ink"}`}>
@@ -221,10 +231,6 @@ export default function Explore() {
           </button>
         ))}
       </Block>
-      <Checks title="Colour" k="color" o={options.color} on={f.multi.color} toggle={toggle} />
-      <Checks title="Material" k="material" o={options.material} on={f.multi.material} toggle={toggle} />
-      <Checks title="Fit" k="fit" o={options.fit} on={f.multi.fit} toggle={toggle} />
-      <Checks title="Occasion" k="occasion" o={options.occasion} on={f.multi.occasion} toggle={toggle} />
     </div>
   );
 
@@ -240,7 +246,7 @@ export default function Explore() {
     <Page query={query} flush>
       <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 px-4 pt-4 text-[13px] text-gg-muted">
         <Link href="/" className="hover:text-gg-ink">Home</Link>{crumb}
-        {cat && <><Link href="/explore" className="hover:text-gg-ink">All products</Link>{crumb}</>}
+        {(cat || group) && <><Link href="/explore" className="hover:text-gg-ink">All products</Link>{crumb}</>}
         {cat && f.sub && <><Link href={`/explore?category=${cat.slug}`} className="hover:text-gg-ink">{cat.name}</Link>{crumb}</>}
         <span className="text-gg-ink">{title}</span>
       </nav>
@@ -274,7 +280,17 @@ export default function Explore() {
             <div className="no-scrollbar flex gap-3 overflow-x-auto pt-4">
               {cat.subs.map((s) => (
                 <button key={s.slug} type="button" onClick={() => push({ sub: s.slug })} className="flex shrink-0 items-center gap-2.5 rounded-lg border border-gg-border bg-white py-1.5 pl-1.5 pr-4 text-[13px] font-medium hover:border-gg-obsidian">
-                  <img src={thumb(products.find((p) => p.category === cat.slug && p.sub === s.slug)?.images[0] ?? cat.image)} alt="" className="h-11 w-11 rounded-md object-cover object-top" />{s.name}
+                  <img src={thumb(products.find((p) => inCategory(p, cat.slug, s.slug))?.images[0] ?? cat.image)} alt="" className="h-11 w-11 rounded-md object-cover object-top" />{s.name}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {group && !cat && !query && (
+            <div className="no-scrollbar flex gap-3 overflow-x-auto pt-4">
+              {categories.filter((c) => group.cats.includes(c.slug)).map((c) => (
+                <button key={c.slug} type="button" onClick={() => push({ group: "", category: c.slug, sub: "" })} className="flex shrink-0 items-center gap-2.5 rounded-lg border border-gg-border bg-white py-1.5 pl-1.5 pr-4 text-[13px] font-medium hover:border-gg-obsidian">
+                  <img src={thumb(c.image)} alt="" className="h-11 w-11 rounded-md object-cover object-top" />{c.name}
                 </button>
               ))}
             </div>

@@ -10,7 +10,7 @@ type Toggle = (k: string, v: string) => void;
 
 const isNum = (s: string) => /^\d+$/.test(s);
 const SIZE_SYSTEMS = [
-  { v: "letter", l: "Clothing (S to XXL)", test: (s: string) => ["S", "M", "L", "XL", "XXL"].includes(s) },
+  { v: "letter", l: "Clothing (XS to 6XL)", test: (s: string) => ["XS", "S", "M", "L", "XL", "XXL", "3XL", "4XL", "5XL", "6XL"].includes(s) },
   { v: "waist", l: "Waist (inches)", test: (s: string) => isNum(s) && Number(s) < 40 },
   { v: "shoe", l: "Shoes (EU)", test: (s: string) => isNum(s) && Number(s) >= 40 },
 ];

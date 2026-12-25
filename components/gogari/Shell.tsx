@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, Heart, Home, LayoutGrid, MapPin, Package, Percent, Search, ShoppingCart, Store, Truck, User, X } from "lucide-react";
-import { categories, money, products, sellers, thumb } from "@/lib/gogari/data";
+import { categories, inCategory, mainNav, money, products, sellers, thumb } from "@/lib/gogari/data";
 import { CITIES, OTHER_CITY } from "@/lib/gogari/delivery";
 import { useShop } from "@/lib/gogari/shop";
 
@@ -119,45 +119,52 @@ export function SearchBox({ initial = "", light = false }: { initial?: string; l
   );
 }
 
-/** Strip under the header: every category, with its sub-categories on hover. Black when the header is white. */
+/** Strip under the header: the sheet's main menu. Category items open their sub-categories on hover. Black when the header is white. */
 function CategoryStrip({ light, phone }: { light: boolean; phone: boolean }) {
   const [on, setOn] = useState<string | null>(null);
   const path = usePathname();
   useEffect(() => setOn(null), [path]);
-  const cat = categories.find((c) => c.slug === on);
-  const top = cat ? products.filter((p) => p.category === cat.slug).sort((a, b) => b.sold - a.sold).slice(0, 4) : [];
+  const item = mainNav.find((n) => n.label === on);
+  const cats = item ? categories.filter((c) => item.cats.includes(c.slug)) : [];
+  const top = cats.length ? products.filter((p) => cats.some((c) => inCategory(p, c.slug))).sort((a, b) => b.sold - a.sold).slice(0, cats.length > 1 ? 2 : 4) : [];
+  // Hide menu items whose categories are all still too small to show (sheet rule).
+  const nav = mainNav.filter((n) => !n.cats.length || n.cats.some((c) => categories.some((x) => x.slug === c)));
   return (
     <div className={`relative md:block ${phone ? "" : "hidden"} ${light ? "bg-gg-obsidian text-white" : "border-b border-gg-border bg-white"}`} onMouseLeave={() => setOn(null)}>
       <div className={`${WRAP} flex items-center gap-5`}>
-        <nav aria-label="Categories" className="no-scrollbar flex flex-1 gap-5 overflow-x-auto">
-          {categories.map((c) => (
+        <nav aria-label="Categories" className="no-scrollbar flex flex-1 gap-6 overflow-x-auto">
+          {nav.map((n) => (
             <Link
-              key={c.slug}
-              href={`/explore?category=${c.slug}`}
-              onMouseEnter={() => setOn(c.slug)}
-              onFocus={() => setOn(c.slug)}
+              key={n.label}
+              href={n.href}
+              onMouseEnter={() => setOn(n.cats.length ? n.label : null)}
+              onFocus={() => setOn(n.cats.length ? n.label : null)}
               onClick={() => setOn(null)}
-              className={`whitespace-nowrap border-b-2 py-3 text-[14px] font-medium ${on === c.slug ? (light ? "border-gg-obsidian" : "border-gg-gold") : "border-transparent"}`}
+              className={`whitespace-nowrap border-b-2 py-3 text-[14px] font-medium ${n.label === "Sale" ? "text-red-500" : ""} ${on === n.label ? (light ? "border-gg-obsidian" : "border-gg-gold") : "border-transparent"}`}
             >
-              {c.name}
+              {n.label}
             </Link>
           ))}
         </nav>
-        <Link href="/explore?service=sale" className="my-1.5 hidden whitespace-nowrap rounded-full bg-gg-gold md:block px-4 py-1.5 text-[13px] font-semibold text-gg-obsidian">Today&apos;s deals</Link>
+        <Link href="/explore?service=flash" className="my-1.5 hidden whitespace-nowrap rounded-full bg-gg-gold md:block px-4 py-1.5 text-[13px] font-semibold text-gg-obsidian">Today&apos;s deals</Link>
       </div>
-      {cat && (
+      {item && cats.length > 0 && (
         <div className="absolute inset-x-0 top-full z-40 hidden border-b border-gg-border bg-white text-gg-ink shadow-lg md:block">
-          <div className={`${WRAP} grid grid-cols-[220px_1fr] gap-8 py-6`}>
-            <div>
-              <p className="mb-2 text-[15px] font-semibold">{cat.name}</p>
-              <ul>
-                {cat.subs.map((x) => (
-                  <li key={x.slug}><Link onClick={() => setOn(null)} href={`/explore?category=${cat.slug}&sub=${x.slug}`} className="block py-1.5 text-[14px] text-gg-muted hover:text-gg-ink">{x.name}</Link></li>
-                ))}
-                <li><Link onClick={() => setOn(null)} href={`/explore?category=${cat.slug}`} className="block py-1.5 text-[14px] font-semibold">View all</Link></li>
-              </ul>
+          <div className={`${WRAP} grid ${cats.length > 1 ? "grid-cols-[1fr_380px]" : "grid-cols-[220px_1fr]"} gap-8 py-6`}>
+            <div className={cats.length > 1 ? "grid grid-cols-3 gap-6 lg:grid-cols-5" : ""}>
+              {cats.map((cat) => (
+                <div key={cat.slug}>
+                  <Link onClick={() => setOn(null)} href={`/explore?category=${cat.slug}`} className="mb-2 block text-[15px] font-semibold hover:underline">{cat.name}</Link>
+                  <ul>
+                    {cat.subs.map((x) => (
+                      <li key={x.slug}><Link onClick={() => setOn(null)} href={`/explore?category=${cat.slug}&sub=${x.slug}`} className="block py-1.5 text-[14px] text-gg-muted hover:text-gg-ink">{x.name}</Link></li>
+                    ))}
+                    {cats.length === 1 && <li><Link onClick={() => setOn(null)} href={`/explore?category=${cat.slug}`} className="block py-1.5 text-[14px] font-semibold">View all</Link></li>}
+                  </ul>
+                </div>
+              ))}
             </div>
-            <div className="grid grid-cols-4 gap-4">
+            <div className={`grid ${cats.length > 1 ? "grid-cols-2" : "grid-cols-4"} gap-4`}>
               {top.map((p) => (
                 <Link key={p.id} onClick={() => setOn(null)} href={`/product/${p.slug}`} className="flex items-center gap-3">
                   <img src={thumb(p.images[0])} alt="" className="h-28 w-[90px] shrink-0 rounded-md object-cover" />
@@ -267,8 +274,8 @@ export function Footer() {
           <Wordmark className="h-9" />
           <p className="mt-3 max-w-[260px] text-[13px] leading-relaxed text-white/70">Menswear from shops across Pakistan. Each shop sets its own delivery charge for your city.</p>
         </div>
-        <div><p className="mb-3 text-[14px] font-semibold">Categories</p><ul className={col}>{categories.slice(0, 6).map((c) => <li key={c.slug}><Link href={`/explore?category=${c.slug}`}>{c.name}</Link></li>)}</ul></div>
-        <div><p className="mb-3 text-[14px] font-semibold">More</p><ul className={col}>{categories.slice(6).map((c) => <li key={c.slug}><Link href={`/explore?category=${c.slug}`}>{c.name}</Link></li>)}</ul></div>
+        <div><p className="mb-3 text-[14px] font-semibold">Shop</p><ul className={col}>{mainNav.map((n) => <li key={n.label}><Link href={n.href}>{n.label}</Link></li>)}</ul></div>
+        <div><p className="mb-3 text-[14px] font-semibold">Categories</p><ul className={col}>{categories.map((c) => <li key={c.slug}><Link href={`/explore?category=${c.slug}`}>{c.name}</Link></li>)}</ul></div>
         <div><p className="mb-3 text-[14px] font-semibold">Shopping</p><ul className={col}><li><Link href="/account#orders">Your orders</Link></li><li><Link href="/wishlist">Wishlist</Link></li><li><Link href="/brand">All shops</Link></li><li><Link href="/account#support">Help and support</Link></li></ul></div>
         <div><p className="mb-3 text-[14px] font-semibold">Sell on Gogari</p><ul className={col}><li><Link href="/become-a-seller">Open a shop</Link></li><li><Link href="/seller/delivery">Delivery charges</Link></li></ul></div>
       </div>

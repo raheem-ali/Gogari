@@ -136,7 +136,8 @@ export default function ProductDetail({ p }: { p: Product }) {
   const crumb = <ChevronRight className="h-3.5 w-3.5" aria-hidden />;
   const specs: [string, string][] = [
     ["Fabric", p.fabric],
-    ["Type", subName(p.sub) ?? cat?.name ?? ""],
+    ["Category", `${cat?.name ?? ""} · ${subName(p.sub) ?? ""}`],
+    ["Season", p.season],
     ...(p.fit ? ([["Fit", p.fit]] as [string, string][]) : []),
     ["Colour", p.colors.map((c) => c.name).join(", ")],
     ["Sizes", p.sizes.join(", ")],
